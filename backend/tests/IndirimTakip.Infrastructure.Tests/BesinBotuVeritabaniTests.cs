@@ -29,6 +29,21 @@ public class BesinBotuVeritabaniTests(BesinBotuVeritabani vt) : IClassFixture<Be
     }
 
     [VeritabaniFact]
+    public async Task Arastirma_istenince_Shopify_ve_Supplementler_yalniz_arastirma_olarak_geliyor()
+    {
+        await using var db = vt.Baglam();
+
+        var satirlar = await BesinBotuIsListesi.Sorgu(db, ["Hardline"], arastirmaDahil: true)
+            .Where(p => p.Name.StartsWith("Liste:"))
+            .Select(p => new { p.Name, p.Url })
+            .ToListAsync();
+
+        Assert.Equal(new[] { "Liste: Shopify", "Liste: Supplementler", "Liste: çok tıklanan bayi", "Liste: bayi", "Liste: detay bakılmış" },
+            satirlar.Select(s => s.Name));
+        Assert.Equal(new[] { true, true, false, false, false }, satirlar.Select(s => BesinBotuIsListesi.YalnizArastirma(s.Url)));
+    }
+
+    [VeritabaniFact]
     public async Task Bot_tablosu_ayni_sayfanin_bos_satirlarina_kaynagiyla_yaziliyor()
     {
         await using var db = vt.Baglam();

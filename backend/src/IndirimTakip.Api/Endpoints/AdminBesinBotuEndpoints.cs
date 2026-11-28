@@ -18,7 +18,8 @@ internal static class AdminBesinBotuEndpoints
     public static void MapAdminBesinBotuEndpoints(this WebApplication app, string? adminApiKey)
     {
         app.MapGet("/api/dev/besin-botu/is", async (
-            AppDbContext db, IEnumerable<IBrandScraper> kaziyicilar, int? adet, string? haric, CancellationToken ct) =>
+            AppDbContext db, IEnumerable<IBrandScraper> kaziyicilar, int? adet, string? haric, bool? arastirma,
+            CancellationToken ct) =>
         {
             var detayMarkalari = kaziyicilar.OfType<IProductDetailFetcher>()
                 .Select(k => ((IBrandScraper)k).BrandName)
@@ -29,22 +30,18 @@ internal static class AdminBesinBotuEndpoints
                 .Where(h => h.Length <= 253 && h.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '-'))
                 .Take(50)
                 .ToArray();
-            var sorgu = BesinBotuIsListesi.Sorgu(db, detayMarkalari, ekHaric).AsNoTracking();
+            var sorgu = BesinBotuIsListesi.Sorgu(db, detayMarkalari, ekHaric, arastirma == true).AsNoTracking();
             var kalan = await sorgu.CountAsync(ct);
-            var urunler = await sorgu
+            var satirlar = await sorgu
                 .Take(Math.Clamp(adet ?? 20, 1, 100))
-                .Select(p => new
-                {
-                    p.Id,
-                    p.Name,
-                    marka = p.Brand!.Name,
-                    p.Seller,
-                    p.Url,
-                    p.Category,
-                    p.Size,
-                    p.Flavor,
-                })
+                .Select(p => new { p.Id, p.Name, marka = p.Brand!.Name, p.Seller, p.Url, p.Category, p.Size, p.Flavor })
                 .ToListAsync(ct);
+            // Shopify/Supplementler: bot sayfayı açmaz, yalnız araştırır (bkz. BesinBotuIsListesi).
+            var urunler = satirlar.Select(p => new
+            {
+                p.Id, p.Name, p.marka, p.Seller, p.Url, p.Category, p.Size, p.Flavor,
+                yalnizArastirma = BesinBotuIsListesi.YalnizArastirma(p.Url),
+            });
             return Results.Ok(new { urunler, kalan });
         }).RequireAdminKey(adminApiKey);
 
