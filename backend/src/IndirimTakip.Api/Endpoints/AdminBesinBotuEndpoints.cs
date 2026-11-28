@@ -56,7 +56,9 @@ internal static class AdminBesinBotuEndpoints
             {
                 if (string.IsNullOrWhiteSpace(sonuc.KaynakAdresi))
                     return Results.BadRequest(new { message = "kaynak adresi yok" });
-                var tur = sonuc.Kaynak == "etiket" ? "etiket" : "metin";
+                // Araştırma (başka bir sitenin sayfası) ürünün kendi sayfasından daha zayıf kaynak:
+                // panelde ayrı süzülebilsin diye türü kayıtta duruyor.
+                var tur = sonuc.Kaynak is "etiket" or "ekran" or "arastirma" ? sonuc.Kaynak : "metin";
                 yanit = await veri.BotBesinYazAsync(sonuc.UrunId, sonuc.Besin, $"bot:{tur} {sonuc.KaynakAdresi.Trim()}", ct);
             }
             else
@@ -76,7 +78,8 @@ internal static class AdminBesinBotuEndpoints
 /// Botun bir ürün için gönderdiği sonuç. <paramref name="Bulundu"/> false ise yalnızca
 /// "bakıldı" damgası ve <paramref name="Not"/> yazılır.
 /// </summary>
-/// <param name="Kaynak">"metin" (sayfanın yazısı) ya da "etiket" (görsel).</param>
+/// <param name="Kaynak">"metin" (sayfanın yazısı), "etiket" (ürün görseli), "ekran" (sayfanın ekran
+/// görüntüsü) ya da "arastirma" (web aramasıyla bulunan BAŞKA bir sayfa; adres o sayfanın).</param>
 /// <param name="KaynakAdresi">Okunan sayfanın ya da görselin adresi; panelde gösteriliyor.</param>
 internal sealed record BesinBotuSonucu(
     int UrunId,
