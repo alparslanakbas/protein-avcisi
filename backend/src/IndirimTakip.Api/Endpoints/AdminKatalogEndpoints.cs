@@ -241,7 +241,7 @@ internal static class AdminKatalogEndpoints
         // da kaybolmuyor.
         app.MapGet("/api/dev/urunler", async (
             AppDbContext db, IEnumerable<IBrandScraper> kaziyicilar, string? ara, bool? yalnizGizli,
-            bool? eksikBesin, bool? kategorisiz, bool? elleGirilmeli, bool? elleGirilmis,
+            bool? eksikBesin, bool? kategorisiz, bool? elleGirilmeli, bool? elleGirilmis, bool? botDoldurdu,
             int? sayfa, int? sayfaBoyutu, CancellationToken ct) =>
         {
             var sorgu = db.Products.IgnoreQueryFilters().AsNoTracking();
@@ -261,6 +261,11 @@ internal static class AdminKatalogEndpoints
             // "tablosu yok" diye kapatilan urun de burada, tablosu bos olsa bile.
             if (elleGirilmis == true)
                 sorgu = sorgu.Where(p => p.NutritionIsManual || p.CategoryIsManual);
+
+            // BESİN BOTUNUN YAZDIKLARI: kişinin gözle kontrol etmesi için. Elle düzeltilen
+            // ya da kaynağın kendi tablosu gelen satırda kaynak siliniyor, listeden düşüyor.
+            if (botDoldurdu == true)
+                sorgu = sorgu.Where(p => p.NutritionSource != null && !p.NutritionIsManual);
 
             // OTOMATIK KAYNAK KALMAMIS: yalnizca bir kisinin doldurabilecegi satirlar.
             // Birkac saat icinde detay tamamlamanin dolduracagi bir urunu elle yazmak bosa
@@ -294,7 +299,7 @@ internal static class AdminKatalogEndpoints
             // YENI FILTRE EKLEYEN BURAYI DA GUNCELLEMELI: bu kosulda sayilmayan
             // bir filtre sessizce bos liste dondurur, sorgu hic calismaz.
             else if (yalnizGizli != true && eksikBesin != true && kategorisiz != true
-                && elleGirilmeli != true && elleGirilmis != true)
+                && elleGirilmeli != true && elleGirilmis != true && botDoldurdu != true)
             {
                 // Arama da filtre de yoksa liste anlamsiz derecede buyuk olurdu.
                 return Results.Ok(new { urunler = Array.Empty<object>(), toplam = 0, sayfa = 1, sayfaBoyutu = 0 });
@@ -324,6 +329,8 @@ internal static class AdminKatalogEndpoints
                     p.NutritionIsManual,
                     p.ServingSizeGrams,
                     p.ServingsPerPackage,
+                    p.NutritionSource,
+                    p.NutritionBotNote,
                 })
                 .ToListAsync(ct);
 

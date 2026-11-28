@@ -347,6 +347,13 @@ namespace IndirimTakip.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
+                    b.Property<DateTimeOffset?>("NutritionBotCheckedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NutritionBotNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
                     b.Property<DateTimeOffset?>("NutritionCheckedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -355,6 +362,10 @@ namespace IndirimTakip.Infrastructure.Migrations
 
                     b.Property<string>("NutritionJson")
                         .HasColumnType("text");
+
+                    b.Property<string>("NutritionSource")
+                        .HasMaxLength(1100)
+                        .HasColumnType("character varying(1100)");
 
                     b.Property<DateTimeOffset?>("PriceSummaryUpdatedAt")
                         .HasColumnType("timestamp with time zone");

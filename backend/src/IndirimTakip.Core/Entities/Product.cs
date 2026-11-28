@@ -107,6 +107,21 @@ public class Product
     // değerine ve porsiyonuna artık dokunmuyor.
     public bool NutritionIsManual { get; set; }
 
+    // Besin tablosunu BESİN BOTU doldurduysa nereden okuduğu: "bot:metin <sayfa
+    // adresi>" ya da "bot:etiket <görsel adresi>". Elle girilen ya da çekicinin
+    // okuduğu tabloda null. Bot kayıtlarını panelde ayırıp gözle kontrol etmek ve
+    // taramanın porsiyonu ezmemesi için (bkz. ScrapeIngestionService) tutuluyor.
+    public string? NutritionSource { get; set; }
+
+    // Besin botunun bu ürüne son baktığı an; tablo bulunsun bulunmasın atılıyor.
+    // Bot iş listesine yalnızca hiç bakılmamış ürünler giriyor: aynı sayfayı her
+    // turda yeniden açmak kaynağı yorardı, sonuç da değişmezdi.
+    public DateTimeOffset? NutritionBotCheckedAt { get; set; }
+
+    // Botun son sonucu, kişinin okuması için: "yazıldı", "bulunamadı",
+    // "reddedildi: <sebep>". Ürün panelde neden hâlâ boş, buradan görünüyor.
+    public string? NutritionBotNote { get; set; }
+
     // Sayfanın İÇERİĞİNİN en son ne zaman gerçekten değiştiği — sitemap'teki
     // <lastmod> bunu kullanıyor.
     //

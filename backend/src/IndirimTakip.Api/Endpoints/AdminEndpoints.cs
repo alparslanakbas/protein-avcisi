@@ -22,6 +22,7 @@ internal static class AdminEndpoints
         app.MapAdminKatalogEndpoints(adminApiKey);
         app.MapAdminAboneEndpoints(adminApiKey);
         app.MapAdminGozlemEndpoints(adminApiKey);
+        app.MapAdminBesinBotuEndpoints(adminApiKey);
     }
 }
 

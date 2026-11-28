@@ -353,8 +353,10 @@ public class ScrapeIngestionService(
                 // açıklamayı kullanabilmek için. Scraper yapısal bir değer
                 // veriyorsa (HIQ) o kazanır, yoksa açıklamadan çıkarılır.
                 // Elle girilen besin tablosunun porsiyonu da elle girildi; açıklamadan
-                // yeniden çıkarım onu ezmesin (bkz. Product.NutritionIsManual).
-                if (!product.NutritionIsManual)
+                // yeniden çıkarım onu ezmesin (bkz. Product.NutritionIsManual). Besin
+                // botunun etiketten okuduğu porsiyon da öyle (NutritionSource dolu):
+                // bu koşul yokken bot porsiyonu her 6 saatlik turda siliniyordu.
+                if (!product.NutritionIsManual && product.NutritionSource is null)
                 {
                     product.ServingSizeGrams = scraped.ServingSizeGrams
                         ?? ProductAttributeParser.ExtractServingSizeGrams(product.Description);
@@ -372,6 +374,9 @@ public class ScrapeIngestionService(
                 {
                     product.NutritionJson = scraped.NutritionJson;
                     product.ProteinPerServingGrams = scraped.ProteinPerServingGrams;
+                    // Kaynak kendi tablosunu yayınladı: bot kaydı varsa çekiliyor, porsiyon
+                    // sonraki turdan itibaren yine kaynaktan hesaplanıyor.
+                    product.NutritionSource = null;
                 }
             }
 

@@ -141,10 +141,87 @@ public sealed class ManualProductDataService(AppDbContext db)
             .SetProperty(p => p.ProteinPerServingGrams, istek.PorsiyonBeyanYok ? null : istek.ProteinGram)
             .SetProperty(p => p.ServingSizeGrams, p => istek.PorsiyonBeyanYok ? null : istek.PorsiyonGram ?? p.ServingSizeGrams)
             .SetProperty(p => p.NutritionIsManual, true)
+            .SetProperty(p => p.NutritionSource, (string?)null)
             .SetProperty(p => p.NutritionCheckedAt, simdi)
             .SetProperty(p => p.ContentUpdatedAt, simdi), ct);
 
         return new ElleDuzenlemeSonucu(true, true, GuncellenenSatir: guncellenen);
+    }
+
+    /// <summary>
+    /// Besin botunun bulduğu tablo: elle girişle AYNI kontrolden geçer, kabul edilirse
+    /// sayfanın boş satırlarına yazılır.
+    /// </summary>
+    /// <remarks>
+    /// <b>Elle girişten üç farkı var.</b> (1) "Etiket böyle yazıyor" istisnası yok: o bir
+    /// kişinin etikete bakıp verdiği karar, bot kendi okumasını onaylayamaz; enerji
+    /// makrolarla tutmuyorsa okuma reddedilir ve ürün kişiye kalır. (2) Yalnızca BOŞ ve
+    /// elle karar verilmemiş satırlara yazar: kişinin girdiği tablo da, bir çekicinin
+    /// okuduğu tablo da bottan güvenilir. (3) Elle bayrağı kalkık kalır, kaynağı
+    /// <c>NutritionSource</c>'ta durur: kaynak sonradan kendi tablosunu yayınlarsa tarama
+    /// onu yazar ve bot kaydı kendiliğinden çekilir.
+    /// </remarks>
+    public async Task<ElleDuzenlemeSonucu> BotBesinYazAsync(int id, ElleBesinIstegi istek, string kaynak, CancellationToken ct)
+    {
+        var urun = await BulAsync(id, ct);
+        if (urun is null)
+            return ElleDuzenlemeSonucu.Yok;
+
+        var kontrol = Kontrol(istek with { EtiketBoyleYaziyor = false });
+        if (!kontrol.Kabul)
+        {
+            await BotNotuYazAsync(urun.Value, $"reddedildi: {kontrol.RetSebebi}", ct);
+            return new ElleDuzenlemeSonucu(true, false, kontrol.RetSebebi, Kod: kontrol.RetKodu);
+        }
+
+        var tablo = new Dictionary<string, string>();
+        foreach (var (ad, deger) in kontrol.Satirlar)
+            tablo[ad] = deger;
+        var json = JsonSerializer.Serialize(tablo);
+        var simdi = DateTimeOffset.UtcNow;
+        var kaynakMetni = kaynak.Length > 1100 ? kaynak[..1100] : kaynak;
+
+        // Paket porsiyonu yalnız istenen satıra (bkz. BesinAyarlaAsync) ve yalnız boşsa.
+        if (istek.PaketPorsiyonSayisi is { } paket)
+            await db.Products.IgnoreQueryFilters()
+                .Where(p => p.Id == id && p.ServingsPerPackage == null && p.NutritionJson == null && !p.NutritionIsManual)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.ServingsPerPackage, paket), ct);
+
+        var guncellenen = await KardesSatirlar(urun.Value)
+            .Where(p => p.NutritionJson == null && !p.NutritionIsManual)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(p => p.NutritionJson, json)
+                .SetProperty(p => p.ProteinPerServingGrams, istek.PorsiyonBeyanYok ? null : istek.ProteinGram)
+                .SetProperty(p => p.ServingSizeGrams, p => istek.PorsiyonBeyanYok ? p.ServingSizeGrams : istek.PorsiyonGram ?? p.ServingSizeGrams)
+                .SetProperty(p => p.NutritionSource, kaynakMetni)
+                .SetProperty(p => p.NutritionBotCheckedAt, simdi)
+                .SetProperty(p => p.NutritionBotNote, "yazıldı")
+                .SetProperty(p => p.ContentUpdatedAt, simdi), ct);
+
+        // Hiçbir satır boş değilse (arada bir çekici ya da kişi doldurdu) yazılan bir şey yok.
+        if (guncellenen == 0)
+            return new ElleDuzenlemeSonucu(true, false, "ürünün tablosu bu arada dolmuş", Kod: "dolu");
+        return new ElleDuzenlemeSonucu(true, true, GuncellenenSatir: guncellenen);
+    }
+
+    /// <summary>Botun tablo bulamadığı ya da okuyamadığı ürün: bakıldı damgası ve sebebi.</summary>
+    public async Task<ElleDuzenlemeSonucu> BotBakildiIsaretleAsync(int id, string not, CancellationToken ct)
+    {
+        var urun = await BulAsync(id, ct);
+        if (urun is null)
+            return ElleDuzenlemeSonucu.Yok;
+
+        var guncellenen = await BotNotuYazAsync(urun.Value, not, ct);
+        return new ElleDuzenlemeSonucu(true, true, GuncellenenSatir: guncellenen);
+    }
+
+    private Task<int> BotNotuYazAsync((int MarkaId, string? Satici, string Adres, string? Tablo, bool Elle) urun, string not, CancellationToken ct)
+    {
+        var metin = not.Length > 300 ? not[..300] : not;
+        var simdi = DateTimeOffset.UtcNow;
+        return KardesSatirlar(urun).ExecuteUpdateAsync(s => s
+            .SetProperty(p => p.NutritionBotCheckedAt, simdi)
+            .SetProperty(p => p.NutritionBotNote, metin), ct);
     }
 
     /// <summary>
@@ -162,6 +239,9 @@ public sealed class ManualProductDataService(AppDbContext db)
             .SetProperty(p => p.NutritionJson, (string?)null)
             .SetProperty(p => p.ProteinPerServingGrams, (decimal?)null)
             .SetProperty(p => p.NutritionIsManual, false)
+            // Bot damgası KALIYOR: yanlış okunduğu için silinen bot tablosunu bot
+            // yeniden açıp aynı okumayı yazmasın; ürün artık kişinin listesinde.
+            .SetProperty(p => p.NutritionSource, (string?)null)
             .SetProperty(p => p.NutritionCheckedAt, (DateTimeOffset?)null)
             .SetProperty(p => p.ContentUpdatedAt, simdi), ct);
 
@@ -190,6 +270,7 @@ public sealed class ManualProductDataService(AppDbContext db)
             .SetProperty(p => p.NutritionJson, (string?)null)
             .SetProperty(p => p.ProteinPerServingGrams, (decimal?)null)
             .SetProperty(p => p.NutritionIsManual, true)
+            .SetProperty(p => p.NutritionSource, (string?)null)
             .SetProperty(p => p.NutritionCheckedAt, simdi)
             .SetProperty(p => p.ContentUpdatedAt, simdi), ct);
 
