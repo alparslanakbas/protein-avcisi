@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using IndirimTakip.Infrastructure.Scraping.ProteinOcean;
 
 namespace IndirimTakip.Infrastructure.Tests;
@@ -170,6 +171,152 @@ public class ProteinOceanNutritionTests
         Assert.Single(Oku(d.NutritionJson));
         Assert.Equal(22m, d.ProteinPerServingGrams);
     }
+
+    // Gerçek veride (Whey'in bir varyantında) TABLE alanının değeri null geliyor:
+    // atlanmalı, ürün düzeyindeki aynı adlı tabloyu gölgelememeli, sayfayı düşürmemeli.
+    [Fact]
+    public async Task DegeriNullOlanVaryantTablosuAtlaniyor()
+    {
+        var bosTablo = new
+        {
+            productAttribute = new
+            {
+                name = "BESİN DEĞERLERİ",
+                type = "TABLE",
+                tableTemplate = new { columns = Array.Empty<object>(), rows = Array.Empty<object>() },
+            },
+            value = (string?)null,
+        };
+        var veri = new
+        {
+            props = new
+            {
+                pageProps = new
+                {
+                    pageSpecificData = new
+                    {
+                        attributes = new[]
+                        {
+                            Tablo("BESİN DEĞERLERİ", MakroSatirlar, OrtakSutunlar, new Hucre("Protein", "25 g servis için", "21 g")),
+                        },
+                        variants = new[] { new { attributes = new object[] { bosTablo } } },
+                    },
+                },
+            },
+        };
+
+        var d = await Getir(SayfaJson(JsonSerializer.Serialize(veri)));
+
+        Assert.Equal(21m, d.ProteinPerServingGrams);
+    }
+
+    // --- Gerçek sayfa fikstürleri -------------------------------------------------
+    // proteinocean.com'dan 28 Kasım 2026'da sunucudan alınan sayfaların __NEXT_DATA__'sı,
+    // kırpılmış: yalnız sayfanın ürünü (TABLE alanları, bir-iki varyant,
+    // selectedVariantValues); şablonda yalnız dolu hücrelerin satır ve sütunları kaldı,
+    // dolu hücreler aynen. whey-protein'de sayfa menüsündeki Cream of Rice da duruyor.
+
+    // Whey Protein'in tablosu yalnızca varyantlarda; sayfa seçili varyantınkini
+    // (Muhallebi 400g) gösteriyor. Besin botu aynı gün sayfanın görünen metninden
+    // 86 kcal / 19,4 g okudu; Salted Caramel'de protein 19 g.
+    [Fact]
+    public async Task GercekSayfa_WheySeciliVaryantinTablosunuOkuyor()
+    {
+        var d = await Getir(SayfaJson(Fikstur("whey-protein")));
+
+        var tablo = Oku(d.NutritionJson);
+        Assert.Equal(9, tablo.Count);
+        Assert.Equal("366 kj | 86 kcal", tablo["Enerji"]);
+        Assert.Equal("19.4 g", tablo["Protein"]);
+        Assert.Equal(19.4m, d.ProteinPerServingGrams);
+        Assert.Equal(25m, d.ServingSizeGrams);
+    }
+
+    // Seçili varyant sıradan değil selectedVariantValues'tan bulunuyor.
+    [Fact]
+    public async Task GercekSayfa_SeciliVaryantSecimdenBulunuyor()
+    {
+        var sayfa = JsonNode.Parse(Fikstur("whey-protein"))!;
+        var urun = sayfa["props"]!["pageProps"]!["pageSpecificData"]!;
+        urun["selectedVariantValues"] = urun["variants"]![1]!["variantValues"]!.DeepClone();
+
+        var tablo = Oku((await Getir(SayfaJson(sayfa.ToJsonString()))).NutritionJson);
+
+        Assert.Equal("19 g", tablo["Protein"]);
+        Assert.Equal("360 kj | 85 kcal", tablo["Enerji"]);
+    }
+
+    // Menüdeki Cream of Rice'ın geçerli porsiyon tablosu var (50 g, 4,8 g protein).
+    // Sayfanın ürününde yalnız 100 g'lık amino tablosu kalınca sonuç boş olmalı.
+    [Fact]
+    public async Task GercekSayfa_MenudekiUrununTablosuOkunmuyor()
+    {
+        var sayfa = JsonNode.Parse(Fikstur("whey-protein"))!;
+        foreach (var varyant in sayfa["props"]!["pageProps"]!["pageSpecificData"]!["variants"]!.AsArray())
+            varyant!["attributes"] = new JsonArray();
+
+        var d = await Getir(SayfaJson(sayfa.ToJsonString()));
+
+        Assert.Null(d.NutritionJson);
+        Assert.Null(d.ServingSizeGrams);
+    }
+
+    // BCAA 4:1:1: tek tablo ürün düzeyinde "AMİNO ASİT DEĞERLERİ", sütun "5 g".
+    // Etken madde tablosu: porsiyon gramı başlıktan alınmıyor.
+    [Fact]
+    public async Task GercekSayfa_BcaaAminoAsitTablosuOkunuyor()
+    {
+        var d = await Getir(SayfaJson(Fikstur("bcaa-411")));
+
+        var tablo = Oku(d.NutritionJson);
+        Assert.Equal(3, tablo.Count);
+        Assert.Equal("3100 mg", tablo["Lösin (BCAA)"]);
+        Assert.Equal("775 mg", tablo["İzolösin (BCAA)"]);
+        Assert.Equal("775 mg", tablo["Valin (BCAA)"]);
+        Assert.Null(d.ServingSizeGrams);
+        Assert.Null(d.ProteinPerServingGrams);
+    }
+
+    [Fact]
+    public async Task GercekSayfa_KreatinVaryanttakiAminoAsitTablosuOkunuyor()
+    {
+        var tablo = Oku((await Getir(SayfaJson(Fikstur("creatine")))).NutritionJson);
+
+        Assert.Equal("3000 mg", Assert.Single(tablo, s => s.Key == "Kreatin Monohidrat").Value);
+        Assert.Single(tablo);
+    }
+
+    // Pump: aynı amino tablosu iki düzeyde de dolu ve farklı. Sayfanın görünen metni
+    // (besin botu, 28 Kasım) varyantınkiyle eşleşti: ürün düzeyinde "430 mg" ve
+    // birimsiz "1000" yazıyor.
+    [Fact]
+    public async Task GercekSayfa_IkiDuzeydeDoluTablodaVaryantinkiOkunuyor()
+    {
+        var tablo = Oku((await Getir(SayfaJson(Fikstur("pump")))).NutritionJson);
+
+        Assert.Equal(12, tablo.Count);
+        Assert.Equal("340 mg", tablo["Turunç Ekstresi"]);
+        Assert.Equal("1000 mg", tablo["Betain"]);
+    }
+
+    // B-Complex: "1 kapsülde" ve "%BRD" (referans değerin yüzdesi) dolu. Yüzde sütunu
+    // aday sayılsaydı iki aday kalır, tablo belirsiz diye düşerdi.
+    [Fact]
+    public async Task GercekSayfa_YuzdeSutunuPorsiyonAdayiSayilmiyor()
+    {
+        var tablo = Oku((await Getir(SayfaJson(Fikstur("b-complex")))).NutritionJson);
+
+        Assert.Equal(10, tablo.Count);
+        Assert.Equal("50 mg", tablo["B1 Vitamini"]);
+        Assert.Equal("10 mg", tablo["B6 Vitamini"]);
+        Assert.DoesNotContain(tablo.Values, v => v.Contains('%'));
+    }
+
+    private static string Fikstur(string ad) =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fiksturler", "ProteinOcean", ad + ".json"));
+
+    private static string SayfaJson(string nextData) =>
+        "<html><body><script id=\"__NEXT_DATA__\" type=\"application/json\">" + nextData + "</script></body></html>";
 
     [Fact]
     public async Task TabloYoksaAciklamaYineGeliyor()

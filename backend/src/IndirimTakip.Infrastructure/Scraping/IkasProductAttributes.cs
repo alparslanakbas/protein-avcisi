@@ -111,8 +111,12 @@ internal static partial class IkasProductAttributes
 
     internal readonly record struct TableCell(string Row, string Column, string Value);
 
+    /// <summary>Bir TABLE alanı: adı ve dolu hücreleri.</summary>
+    internal sealed record TableAttribute(string Name, IReadOnlyList<TableCell> Cells);
+
     /// <summary>
-    /// GEÇERLİ ÜRÜNÜN adı verilen parçayı içeren TABLE tipi alanı, hücre hücre.
+    /// GEÇERLİ ÜRÜNÜN sayfada varsayılan gösterilen TABLE alanları, hücre hücre:
+    /// önce seçili varyantınkiler, sonra ürün düzeyindekiler.
     /// </summary>
     /// <remarks>
     /// <b>Değer tek başına OKUNAMAZ, şablonla birlikte okunur.</b> ikas TABLE
@@ -125,8 +129,20 @@ internal static partial class IkasProductAttributes
     ///
     /// Şablonda karşılığı olmayan kimlik taşıyan hücre ATLANIYOR — adını
     /// tahmin etmek, değeri yanlış satıra yazmak demek.
+    ///
+    /// <b>VARYANT DÜZEYİ DE OKUNUYOR, ÖNCE O (28 Kasım).</b> ikas tabloyu ürüne de
+    /// varyanta da bağlayabiliyor. ProteinOcean'da çoğu tozun tablosu yalnızca
+    /// varyantlarda (Whey Protein'de her aroma × boy kendi tablosunu taşıyor) ve
+    /// yalnız ürün düzeyine bakan okuma onları hiç görmüyordu. Sayfa seçili
+    /// varyantınkini gösteriyor: aynı tablo iki düzeyde de doluyken (Pump: ürün
+    /// düzeyinde "Turunç Ekstresi 430 mg", varyantta "340 mg") sayfanın görünen
+    /// metni varyantınkiyle eşleşti. Seçili varyant <c>selectedVariantValues</c>'tan;
+    /// seçim yoksa ya da eşleşmezse ilk varyant.
+    ///
+    /// Dolu hücresi olmayan (ya da değeri <c>null</c>) tablo listeye girmiyor: veri
+    /// taşımıyor, ürün düzeyindeki aynı adlı tabloyu da gölgelemesin.
     /// </remarks>
-    public static IReadOnlyList<TableCell> Table(string html, string namePart)
+    public static IReadOnlyList<TableAttribute> Tables(string html)
     {
         var match = NextDataRegex().Match(html);
         if (!match.Success)
@@ -138,54 +154,18 @@ internal static partial class IkasProductAttributes
             if (!doc.RootElement.TryGetProperty("props", out var props)
                 || !props.TryGetProperty("pageProps", out var pageProps)
                 || !pageProps.TryGetProperty("pageSpecificData", out var pageData)
-                || !pageData.TryGetProperty("attributes", out var attributes)
-                || attributes.ValueKind != JsonValueKind.Array)
+                || pageData.ValueKind != JsonValueKind.Object)
             {
                 return [];
             }
 
-            var aranan = Katla(namePart);
-            foreach (var item in attributes.EnumerateArray())
-            {
-                if (!item.TryGetProperty("productAttribute", out var meta)
-                    || !meta.TryGetProperty("type", out var typeEl) || typeEl.GetString() != "TABLE"
-                    || !meta.TryGetProperty("name", out var nameEl) || nameEl.ValueKind != JsonValueKind.String
-                    || !Katla(nameEl.GetString()!).Contains(aranan, StringComparison.Ordinal)
-                    || !meta.TryGetProperty("tableTemplate", out var template)
-                    || !item.TryGetProperty("value", out var valueEl))
-                {
-                    continue;
-                }
+            var sonuc = new List<TableAttribute>();
+            if (SeciliVaryant(pageData) is { } varyant && varyant.TryGetProperty("attributes", out var varyantAlanlari))
+                TablolariEkle(varyantAlanlari, sonuc);
+            if (pageData.TryGetProperty("attributes", out var urunAlanlari))
+                TablolariEkle(urunAlanlari, sonuc);
 
-                var satirlar = Adlar(template, "rows");
-                var sutunlar = Adlar(template, "columns");
-
-                using var cellsDoc = valueEl.ValueKind == JsonValueKind.String
-                    ? JsonDocument.Parse(valueEl.GetString()!)
-                    : JsonDocument.Parse(valueEl.GetRawText());
-                if (cellsDoc.RootElement.ValueKind != JsonValueKind.Array)
-                    return [];
-
-                var sonuc = new List<TableCell>();
-                foreach (var cell in cellsDoc.RootElement.EnumerateArray())
-                {
-                    var rowId = Metin(cell, "rowId");
-                    var colId = Metin(cell, "colId");
-                    var value = Metin(cell, "value")?.Trim();
-                    if (rowId is null || colId is null || string.IsNullOrEmpty(value)
-                        || !satirlar.TryGetValue(rowId, out var satir)
-                        || !sutunlar.TryGetValue(colId, out var sutun))
-                    {
-                        continue;
-                    }
-
-                    sonuc.Add(new TableCell(satir, sutun, value));
-                }
-
-                return sonuc;
-            }
-
-            return [];
+            return sonuc;
         }
         catch (JsonException)
         {
@@ -193,11 +173,135 @@ internal static partial class IkasProductAttributes
         }
     }
 
+    /// <summary>Adı verilen parçayı içeren ilk tablonun hücreleri; yoksa boş.</summary>
+    /// <remarks>
+    /// Sıra <see cref="Tables"/>'ınki: aynı tablo iki düzeyde de varsa varyantınki gelir.
+    /// </remarks>
+    public static IReadOnlyList<TableCell> CellsOf(IReadOnlyList<TableAttribute> tables, string namePart)
+    {
+        var aranan = Katla(namePart);
+        return tables.FirstOrDefault(t => Katla(t.Name).Contains(aranan, StringComparison.Ordinal))?.Cells ?? [];
+    }
+
+    private static JsonElement? SeciliVaryant(JsonElement pageData)
+    {
+        if (!pageData.TryGetProperty("variants", out var variants)
+            || variants.ValueKind != JsonValueKind.Array
+            || variants.GetArrayLength() == 0)
+        {
+            return null;
+        }
+
+        var secili = Kimlikler(pageData, "selectedVariantValues");
+        if (secili.Count > 0)
+        {
+            foreach (var variant in variants.EnumerateArray())
+            {
+                if (secili.IsSubsetOf(Kimlikler(variant, "variantValues")))
+                    return variant;
+            }
+        }
+
+        return variants[0].ValueKind == JsonValueKind.Object ? variants[0] : null;
+    }
+
+    private static HashSet<string> Kimlikler(JsonElement element, string property)
+    {
+        var kimlikler = new HashSet<string>(StringComparer.Ordinal);
+        if (element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(property, out var list)
+            || list.ValueKind != JsonValueKind.Array)
+        {
+            return kimlikler;
+        }
+
+        foreach (var entry in list.EnumerateArray())
+        {
+            if (Metin(entry, "id") is { } id)
+                kimlikler.Add(id);
+        }
+
+        return kimlikler;
+    }
+
+    private static void TablolariEkle(JsonElement attributes, List<TableAttribute> sonuc)
+    {
+        if (attributes.ValueKind != JsonValueKind.Array)
+            return;
+
+        foreach (var item in attributes.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object
+                || !item.TryGetProperty("productAttribute", out var meta)
+                || Metin(meta, "type") != "TABLE"
+                || Metin(meta, "name") is not { } ad
+                || !meta.TryGetProperty("tableTemplate", out var template)
+                || !item.TryGetProperty("value", out var valueEl))
+            {
+                continue;
+            }
+
+            var hucreler = Hucreler(template, valueEl);
+            if (hucreler.Count > 0)
+                sonuc.Add(new TableAttribute(ad, hucreler));
+        }
+    }
+
+    private static List<TableCell> Hucreler(JsonElement template, JsonElement valueEl)
+    {
+        var sonuc = new List<TableCell>();
+        if (valueEl.ValueKind is not (JsonValueKind.String or JsonValueKind.Array))
+            return sonuc;
+
+        var satirlar = Adlar(template, "rows");
+        var sutunlar = Adlar(template, "columns");
+
+        JsonDocument cellsDoc;
+        try
+        {
+            cellsDoc = valueEl.ValueKind == JsonValueKind.String
+                ? JsonDocument.Parse(valueEl.GetString()!)
+                : JsonDocument.Parse(valueEl.GetRawText());
+        }
+        catch (JsonException)
+        {
+            // Bozuk tek bir tablo sayfanın öbür tablolarını düşürmesin.
+            return sonuc;
+        }
+
+        using (cellsDoc)
+        {
+            if (cellsDoc.RootElement.ValueKind != JsonValueKind.Array)
+                return sonuc;
+
+            foreach (var cell in cellsDoc.RootElement.EnumerateArray())
+            {
+                var rowId = Metin(cell, "rowId");
+                var colId = Metin(cell, "colId");
+                var value = Metin(cell, "value")?.Trim();
+                if (rowId is null || colId is null || string.IsNullOrEmpty(value)
+                    || !satirlar.TryGetValue(rowId, out var satir)
+                    || !sutunlar.TryGetValue(colId, out var sutun))
+                {
+                    continue;
+                }
+
+                sonuc.Add(new TableCell(satir, sutun, value));
+            }
+        }
+
+        return sonuc;
+    }
+
     private static Dictionary<string, string> Adlar(JsonElement template, string property)
     {
         var adlar = new Dictionary<string, string>(StringComparer.Ordinal);
-        if (!template.TryGetProperty(property, out var list) || list.ValueKind != JsonValueKind.Array)
+        if (template.ValueKind != JsonValueKind.Object
+            || !template.TryGetProperty(property, out var list)
+            || list.ValueKind != JsonValueKind.Array)
+        {
             return adlar;
+        }
 
         foreach (var entry in list.EnumerateArray())
         {

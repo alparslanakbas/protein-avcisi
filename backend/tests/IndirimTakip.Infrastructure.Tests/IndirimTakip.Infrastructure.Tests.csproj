@@ -21,6 +21,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Gerçek sayfalardan kırpılmış fikstürler (ör. ProteinOceanNutritionTests). -->
+    <None Update="Fiksturler\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\IndirimTakip.Infrastructure\IndirimTakip.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\IndirimTakip.Api\IndirimTakip.Api.csproj" />
   </ItemGroup>

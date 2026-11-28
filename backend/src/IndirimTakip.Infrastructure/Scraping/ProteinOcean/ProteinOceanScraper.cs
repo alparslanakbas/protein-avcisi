@@ -199,7 +199,7 @@ public partial class ProteinOceanScraper(HttpClient httpClient) : IBrandScraper,
     /// <b>ESKİ KARAR DÜZELTİLDİ (15 Eylül).</b> Burada "TABLE alanı opak GUID
     /// grid, etiket eşlemesi veride yok" yazıyordu ve besin hiç çekilmiyordu.
     /// Eşleme vardı: satır/sütun adları <c>productAttribute.tableTemplate</c>
-    /// içinde (bkz. <see cref="IkasProductAttributes.Table"/>). "BESİN İÇERİĞİ
+    /// içinde (bkz. <see cref="IkasProductAttributes.Tables"/>). "BESİN İÇERİĞİ
     /// (İÇİNDEKİLER)" HTML alanı hakkındaki tespit ise doğruydu, o hâlâ
     /// içindekiler listesi.
     ///
@@ -217,12 +217,30 @@ public partial class ProteinOceanScraper(HttpClient httpClient) : IBrandScraper,
     /// <b>Sıra:</b> önce makro tablo, yoksa etken madde tablosu (GNC ve
     /// Kiperin ile aynı karar: vitamin/kapsülde besin değerinin karşılığı).
     /// Etken madde tablosunda porsiyon gramı başlıktan UYDURULMUYOR.
+    ///
+    /// <b>28 KASIM: 132 ürün boştu, tablo çoğunda vardı.</b> Katalog (154 ürün)
+    /// storefront GraphQL'inden aynı alanlarla okunup kurallar simüle edildi; boş
+    /// 110 üründen 69'u üç düzeltmeyle doluyor (bir ürün birden fazlasına muhtaç):
+    /// tablo varyant düzeyinde (49 ürün, bkz. <see cref="IkasProductAttributes.Tables"/>);
+    /// BCAA, kreatin, glutamin, pre-workout tozlarının tek tablosu "AMİNO ASİT
+    /// DEĞERLERİ" (29); vitaminlerde "%BRD" sütunu "1 kapsülde"nin yanında ikinci aday
+    /// sayılıp tabloyu belirsiz yapıyordu (14). Kalan 41'in tablosu yok (paket, karma
+    /// kutu) ya da yalnız 100 g / ML. Seçilen değerler sayfanın görünen tablosuyla
+    /// karşılaştırıldı: besin botunun aynı gün sayfa metninden okuduğu Whey Protein
+    /// (86 kcal, 19,4 g) ve Pump (12 satır) birebir aynı.
+    ///
+    /// Amino tablosunun gram sütunu, açıklamadan çıkan porsiyonla 24/24 aynıydı; yine
+    /// de porsiyon başlıktan alınmıyor: Preworkout Paketi'nde değerler 14 g'lık
+    /// porsiyonun, başlık "15 g". "100 g servis için" de 100 g sayılıyor (okunmuyor):
+    /// ketçapta ve mass gainer'da aynı ürünün "100 g" sütunuyla birebir aynı değerler.
     /// </remarks>
     internal static (string? NutritionJson, decimal? ServingSizeGrams) ExtractNutrition(string html)
     {
+        var tablolar = IkasProductAttributes.Tables(html);
+
         foreach (var tabloAdi in MacroTableNames)
         {
-            var hucreler = IkasProductAttributes.Table(html, tabloAdi);
+            var hucreler = IkasProductAttributes.CellsOf(tablolar, tabloAdi);
             if (PortionColumn(hucreler) is not { } sutun)
                 continue;
 
@@ -232,15 +250,26 @@ public partial class ProteinOceanScraper(HttpClient httpClient) : IBrandScraper,
                 return (json, NutritionServingParser.Grams(sutun));
         }
 
-        var bilesenler = IkasProductAttributes.Table(html, "bileşen adı");
-        if (IngredientColumn(bilesenler) is not { } bilesenSutunu)
-            return (null, null);
+        foreach (var tabloAdi in IngredientTableNames)
+        {
+            var hucreler = IkasProductAttributes.CellsOf(tablolar, tabloAdi);
+            if (IngredientColumn(hucreler) is not { } sutun)
+                continue;
 
-        return (NutritionParser.BuildNutritionJson(
-            bilesenler.Where(h => h.Column == bilesenSutunu).Select(h => (h.Row, h.Value))), null);
+            var json = NutritionParser.BuildNutritionJson(
+                hucreler.Where(h => h.Column == sutun).Select(h => (h.Row, h.Value)));
+            if (json is not null)
+                return (json, null);
+        }
+
+        return (null, null);
     }
 
     private static readonly string[] MacroTableNames = ["besin değerleri", "enerji ve besin"];
+
+    // Etken madde tabloları: vitamin/kapsülde "BİLEŞEN ADI", amino asit ve kreatin
+    // tozlarında "AMİNO ASİT DEĞERLERİ" (sütunu porsiyon: "5 g", "3 g", "14 g").
+    private static readonly string[] IngredientTableNames = ["bileşen adı", "amino asit"];
 
     // Makro tabloda porsiyon sütunu: 100 dışında bir GRAM miktarı taşıyan
     // sütun ("25 g servis için", "60g (1 servis)", "3,5 g"). "100 g" 100
@@ -257,14 +286,19 @@ public partial class ProteinOceanScraper(HttpClient httpClient) : IBrandScraper,
 
     // Etken madde tablosunda boş hücreler zaten atılmış oluyor; şablon bütün
     // ürünlerde ortak olduğu için geriye yalnızca bu ürünün doldurduğu sütun
-    // kalıyor ("1 kapsülde", "1 serviste (2 tablet)", "6 g").
+    // kalıyor ("1 kapsülde", "1 serviste (2 tablet)", "6 g"). "%BRD" sütunu
+    // (beslenme referans değerinin yüzdesi: "%100") porsiyondaki miktar değil,
+    // aday sayılmıyor; sayılınca "1 kapsülde" ile ikisi kalıp tablo düşüyordu.
     private static string? IngredientColumn(IReadOnlyList<IkasProductAttributes.TableCell> hucreler)
     {
         var adaylar = hucreler.Select(h => h.Column).Distinct()
-            .Where(s => NutritionServingParser.Grams(s) != 100m)
+            .Where(s => NutritionServingParser.Grams(s) != 100m && !YuzdeSutunu(s))
             .ToList();
         return TekSutun(adaylar);
     }
+
+    private static bool YuzdeSutunu(string sutun) =>
+        sutun.Contains('%') || Katla(sutun).Contains("brd", StringComparison.Ordinal);
 
     private static string? TekSutun(List<string> adaylar)
     {
