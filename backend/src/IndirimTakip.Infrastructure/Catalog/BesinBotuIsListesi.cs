@@ -1,4 +1,5 @@
 using IndirimTakip.Core.Entities;
+using IndirimTakip.Infrastructure.Deals;
 using IndirimTakip.Infrastructure.Scraping;
 
 namespace IndirimTakip.Infrastructure.Catalog;
@@ -20,8 +21,12 @@ namespace IndirimTakip.Infrastructure.Catalog;
 /// bu mağazaların sayfasını hiç açmıyor.</item>
 /// <item>Supplementler: Cloudflare doğrulaması ev IP'sine geliyor ve aynı ev hattı bu
 /// kaynağın günlük toplayıcısını taşıyor. Ev IP'si işaretlenirse toplayıcı da durur.</item>
+/// <item>Bayat ürünler (sitenin eşiğiyle 48 saattir taranmayan): sitede listelenmiyorlar, sayfaları
+/// çoğu zaman yok. 29 Kasım'da kuyruğun ~%22'siydi (1.098 / 4.983) ve süzgeçten kaçmış eski
+/// aksesuarların hepsi bunlardandı (huniye whey tablosu yazılmıştı). Yeniden taranan ürün listeye
+/// kendiliğinden döner.</item>
 /// </list>
-/// İkisi de <c>arastirmaDahil</c> ile listeye "yalnız araştırma" olarak giriyor (29 Kasım):
+/// Shopify ve Supplementler <c>arastirmaDahil</c> ile listeye "yalnız araştırma" olarak giriyor (29 Kasım):
 /// bot sayfayı açmadan web aramasıyla başka sayfalarda arıyor, sayfaları arama motoru
 /// getiriyor, bu mağazalara bizden istek gitmiyor. Parametreyi göndermeyen eski bot sürümü
 /// onları hiç görmez, yani yanlışlıkla sayfalarını açamaz.
@@ -47,9 +52,11 @@ public static class BesinBotuIsListesi
     public static IQueryable<Product> Sorgu(AppDbContext db, string[] detayMarkalari, IEnumerable<string>? ekHaric = null,
         bool arastirmaDahil = false)
     {
+        var bayatlikSiniri = DateTimeOffset.UtcNow.Subtract(DealsQueryService.StaleThreshold);
         var sorgu = db.Products.Where(p => p.NutritionJson == null
             && !p.NutritionIsManual
             && p.NutritionBotCheckedAt == null
+            && p.LatestScrapedAt != null && p.LatestScrapedAt >= bayatlikSiniri
             && !(p.Seller == null && p.NutritionCheckedAt == null && detayMarkalari.Contains(p.Brand!.Name)));
 
         foreach (var adres in (arastirmaDahil ? Enumerable.Empty<string>() : SayfasiAcilmayanlar).Concat(ekHaric ?? []))

@@ -170,19 +170,22 @@ public sealed class BesinBotuVeritabani : IAsyncLifetime
         var bayiMarka = new Brand { Name = "Bayi Markası", BaseUrl = "https://bayi.example" };
         db.Brands.AddRange(hardline, bahs, bayiMarka);
 
+        // Taramada bugün görülmüş (bayat olmayan) ürün.
         Product Urun(Brand marka, string ad, string adres, string? satici, int tik = 0) =>
-            new() { Brand = marka, Name = ad, Url = adres, Seller = satici, ClickCount = tik };
+            new() { Brand = marka, Name = ad, Url = adres, Seller = satici, ClickCount = tik, LatestScrapedAt = DateTimeOffset.UtcNow };
 
         var simdi = DateTimeOffset.UtcNow;
         db.Products.AddRange(
             // İş listesine GİRENLER (tıklamaya göre).
             Urun(bayiMarka, "Liste: bayi", "https://bayi.example/liste-1", "bayi.example", tik: 3),
             Urun(bayiMarka, "Liste: çok tıklanan bayi", "https://bayi.example/liste-2", "bayi.example", tik: 9),
-            new Product { Brand = hardline, Name = "Liste: detay bakılmış", Url = "https://www.hardline.example/l3", NutritionCheckedAt = simdi },
+            new Product { Brand = hardline, Name = "Liste: detay bakılmış", Url = "https://www.hardline.example/l3", NutritionCheckedAt = simdi, LatestScrapedAt = simdi },
             // GİRMEYENLER.
-            new Product { Brand = bayiMarka, Name = "Liste: dolu", Url = "https://bayi.example/l4", Seller = "bayi.example", NutritionJson = "{\"Protein\":\"20 g\"}" },
-            new Product { Brand = bayiMarka, Name = "Liste: tablo yok kararı", Url = "https://bayi.example/l5", Seller = "bayi.example", NutritionIsManual = true },
-            new Product { Brand = bayiMarka, Name = "Liste: bot bakmış", Url = "https://bayi.example/l6", Seller = "bayi.example", NutritionBotCheckedAt = simdi },
+            new Product { Brand = bayiMarka, Name = "Liste: dolu", Url = "https://bayi.example/l4", Seller = "bayi.example", NutritionJson = "{\"Protein\":\"20 g\"}", LatestScrapedAt = simdi },
+            new Product { Brand = bayiMarka, Name = "Liste: tablo yok kararı", Url = "https://bayi.example/l5", Seller = "bayi.example", NutritionIsManual = true, LatestScrapedAt = simdi },
+            new Product { Brand = bayiMarka, Name = "Liste: bot bakmış", Url = "https://bayi.example/l6", Seller = "bayi.example", NutritionBotCheckedAt = simdi, LatestScrapedAt = simdi },
+            // Üç gündür taranmıyor: sitede listelenmiyor (çok tıklansa da).
+            new Product { Brand = bayiMarka, Name = "Liste: bayat", Url = "https://bayi.example/l10", Seller = "bayi.example", ClickCount = 99, LatestScrapedAt = simdi.AddDays(-3) },
             Urun(bahs, "Liste: Shopify", "https://www.bahsbar.com/products/pea", null, tik: 50),
             Urun(bayiMarka, "Liste: Supplementler", "https://www.supplementler.com/urun/x", "supplementler.com", tik: 40),
             Urun(hardline, "Liste: detay bekliyor", "https://www.hardline.example/l9", null, tik: 30),
