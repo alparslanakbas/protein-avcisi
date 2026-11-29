@@ -25,7 +25,7 @@ public class BesinBotuVeritabaniTests(BesinBotuVeritabani vt) : IClassFixture<Be
 
         // Liste testi kendi ürünlerine bakıyor; yazma testleri "Yaz:" önekli ürünleri değiştiriyor.
         var listeUrunleri = adlar.Where(a => a.StartsWith("Liste:")).ToList();
-        Assert.Equal(new[] { "Liste: çok tıklanan bayi", "Liste: bayi", "Liste: detay bakılmış" }, listeUrunleri);
+        Assert.Equal(new[] { "Liste: çok tıklanan bayi", "Liste: ertelenmiş eski", "Liste: bayi", "Liste: detay bakılmış" }, listeUrunleri);
     }
 
     [VeritabaniFact]
@@ -38,9 +38,9 @@ public class BesinBotuVeritabaniTests(BesinBotuVeritabani vt) : IClassFixture<Be
             .Select(p => new { p.Name, p.Url })
             .ToListAsync();
 
-        Assert.Equal(new[] { "Liste: Shopify", "Liste: Supplementler", "Liste: çok tıklanan bayi", "Liste: bayi", "Liste: detay bakılmış" },
+        Assert.Equal(new[] { "Liste: Shopify", "Liste: Supplementler", "Liste: çok tıklanan bayi", "Liste: ertelenmiş eski", "Liste: bayi", "Liste: detay bakılmış" },
             satirlar.Select(s => s.Name));
-        Assert.Equal(new[] { true, true, false, false, false }, satirlar.Select(s => BesinBotuIsListesi.YalnizArastirma(s.Url)));
+        Assert.Equal(new[] { true, true, false, false, false, false }, satirlar.Select(s => BesinBotuIsListesi.YalnizArastirma(s.Url)));
     }
 
     [VeritabaniFact]
@@ -186,6 +186,11 @@ public sealed class BesinBotuVeritabani : IAsyncLifetime
             new Product { Brand = bayiMarka, Name = "Liste: bot bakmış", Url = "https://bayi.example/l6", Seller = "bayi.example", NutritionBotCheckedAt = simdi, LatestScrapedAt = simdi },
             // Üç gündür taranmıyor: sitede listelenmiyor (çok tıklansa da).
             new Product { Brand = bayiMarka, Name = "Liste: bayat", Url = "https://bayi.example/l10", Seller = "bayi.example", ClickCount = 99, LatestScrapedAt = simdi.AddDays(-3) },
+            // Araştırması yapılamadığı için ertelenmiş: 20 saat sonra geri döner, daha önce dönmez.
+            new Product { Brand = bayiMarka, Name = "Liste: ertelenmiş eski", Url = "https://bayi.example/l11", Seller = "bayi.example", ClickCount = 5, LatestScrapedAt = simdi,
+                          NutritionBotCheckedAt = simdi.AddDays(-2), NutritionBotNote = "ertelendi: araştırma yapılamadı (hız sınırı)" },
+            new Product { Brand = bayiMarka, Name = "Liste: ertelenmiş yeni", Url = "https://bayi.example/l12", Seller = "bayi.example", ClickCount = 7, LatestScrapedAt = simdi,
+                          NutritionBotCheckedAt = simdi, NutritionBotNote = "ertelendi: araştırma yapılamadı (hız sınırı)" },
             Urun(bahs, "Liste: Shopify", "https://www.bahsbar.com/products/pea", null, tik: 50),
             Urun(bayiMarka, "Liste: Supplementler", "https://www.supplementler.com/urun/x", "supplementler.com", tik: 40),
             Urun(hardline, "Liste: detay bekliyor", "https://www.hardline.example/l9", null, tik: 30),

@@ -33,6 +33,13 @@ namespace IndirimTakip.Infrastructure.Catalog;
 /// </remarks>
 public static class BesinBotuIsListesi
 {
+    /// <summary>
+    /// "ertelendi" notuyla damgalanan ürün (web araması yapılamadı: ücretsiz arama ucunun hız sınırı)
+    /// bu kadar sonra listeye geri döner. Damgasız bırakmak listenin başını tıkıyordu: bot her turda
+    /// aynı ürünleri yeniden alıyor, 80 ertelemede duruyordu (29 Kasım).
+    /// </summary>
+    public static readonly TimeSpan ErtelemeSuresi = TimeSpan.FromHours(20);
+
     /// <summary>Botun gitmediği alan adları (Shopify mağazalarına ek olarak).</summary>
     public static readonly IReadOnlyList<string> HaricAdresler = ["www.supplementler.com", "supplementler.com"];
 
@@ -53,9 +60,12 @@ public static class BesinBotuIsListesi
         bool arastirmaDahil = false)
     {
         var bayatlikSiniri = DateTimeOffset.UtcNow.Subtract(DealsQueryService.StaleThreshold);
+        var ertelemeSiniri = DateTimeOffset.UtcNow.Subtract(ErtelemeSuresi);
         var sorgu = db.Products.Where(p => p.NutritionJson == null
             && !p.NutritionIsManual
-            && p.NutritionBotCheckedAt == null
+            && (p.NutritionBotCheckedAt == null
+                || (p.NutritionBotNote != null && p.NutritionBotNote.StartsWith("ertelendi")
+                    && p.NutritionBotCheckedAt < ertelemeSiniri))
             && p.LatestScrapedAt != null && p.LatestScrapedAt >= bayatlikSiniri
             && !(p.Seller == null && p.NutritionCheckedAt == null && detayMarkalari.Contains(p.Brand!.Name)));
 
