@@ -85,6 +85,61 @@ public class AffiliateLinkBuilderTests
         Assert.Equal(original, AffiliateLinkBuilder.Apply(original, null, Options()));
     }
 
+    // ReklamAction (ReklamStore) bayi teklifi: yayıncı kimliği uydurma.
+    private static AffiliateOptions AgOptions(string? yayinci = "12345") => new()
+    {
+        TrackingCodes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["Hardline"] = Code },
+        ReklamActionAffiliateId = yayinci,
+    };
+
+    [Fact]
+    public void SupplementlerAdresiPanelinDeepLinkBicimindeSariliyor()
+    {
+        // Panelin teklif sayfasındaki "Add Deep Link" aracının 30 Kasım 2026'da ürettiği bağlantının aynısı
+        // (yalnız aff_id değişti); {affiliate_id} ve {transaction_id} ağın tıklama anında doldurduğu yer tutucular.
+        var url = AffiliateLinkBuilder.Apply(
+            "https://www.supplementler.com/urun/scitec-whey-professional-whey-protein-920-gr-10044", "Scitec", AgOptions());
+
+        Assert.Equal(
+            "https://ad.reklm.com/aff_c?offer_id=60810&aff_id=12345&url=https%3A%2F%2Fwww.supplementler.com%2Furun%2F" +
+            "scitec-whey-professional-whey-protein-920-gr-10044%3Futm_source%3Dreklamaction%26utm_medium%3Daffiliate" +
+            "%26utm_campaign%3D{affiliate_id}%26transaction_id%3D{transaction_id}", url);
+    }
+
+    [Fact]
+    public void AgdakiBayideMarkaKoduYerineAgBaglantisiKullaniliyor()
+    {
+        // Hardline'ın kendi kodu Supplementler'de geçmez; satış ağdan atfedilir.
+        var url = AffiliateLinkBuilder.Apply("https://supplementler.com/urun/hardline-whey-3-matrix-908-gr-1", "Hardline", AgOptions());
+        Assert.StartsWith("https://ad.reklm.com/aff_c?offer_id=60810&aff_id=12345&url=https%3A%2F%2Fsupplementler.com", url);
+        Assert.DoesNotContain("tracking", url);
+    }
+
+    [Fact]
+    public void YayinciKimligiYoksaBayiAdresiDegismiyor()
+    {
+        const string original = "https://www.supplementler.com/urun/x-1";
+        Assert.Equal(original, AffiliateLinkBuilder.Apply(original, "Scitec", AgOptions(yayinci: null)));
+        Assert.Equal(original, AffiliateLinkBuilder.Apply(original, "Scitec", AgOptions(yayinci: " ")));
+    }
+
+    [Fact]
+    public void AgdaOlmayanBayiEtkilenmiyor()
+    {
+        const string original = "https://protein7.com/hardline-whey-3-matrix";
+        Assert.Equal(original, AffiliateLinkBuilder.Apply(original, "Scitec", AgOptions()));
+        // Marka kodu kuralı eskisi gibi çalışıyor.
+        Assert.Equal($"https://www.hardlinenutrition.com/urun?tracking={Code}",
+            AffiliateLinkBuilder.Apply("https://www.hardlinenutrition.com/urun", "Hardline", AgOptions()));
+    }
+
+    [Fact]
+    public void BayiAdresindeSorguVarsaUtmAmpersandlaEkleniyor()
+    {
+        var url = AffiliateLinkBuilder.Apply("https://www.supplementler.com/urun/x-1?aroma=cilek", "Scitec", AgOptions());
+        Assert.Contains("%2Furun%2Fx-1%3Faroma%3Dcilek%26utm_source%3Dreklamaction", url);
+    }
+
     // Location başlığı yalnız ASCII alıyor; "ü"lü mağaza adresinde yönlendirme düşüyordu (3 Kasım).
     [Theory]
     [InlineData("https://www.provitamin.com.tr/big-joy-sports-multibig-vitamin-mineral-90-kapsül",
@@ -94,6 +149,9 @@ public class AffiliateLinkBuilderTests
     [InlineData("https://www.provitamin.com.tr/kaps%C3%BCl", "https://www.provitamin.com.tr/kaps%C3%BCl")]
     [InlineData("https://www.hardlinenutrition.com/urun?tracking=abc", "https://www.hardlinenutrition.com/urun?tracking=abc")]
     [InlineData("/urun", "/urun")]
+    // Ağ bağlantısının yer tutucuları /go yönlendirmesinde de panelin biçiminde kalmalı.
+    [InlineData("https://ad.reklm.com/aff_c?offer_id=60810&aff_id=12345&url=https%3A%2F%2Fwww.supplementler.com%2Furun%2Fx-1%3Futm_campaign%3D{affiliate_id}%26transaction_id%3D{transaction_id}",
+        "https://ad.reklm.com/aff_c?offer_id=60810&aff_id=12345&url=https%3A%2F%2Fwww.supplementler.com%2Furun%2Fx-1%3Futm_campaign%3D{affiliate_id}%26transaction_id%3D{transaction_id}")]
     public void YonlendirmeAdresiAsciiOluyor(string url, string beklenen) =>
         Assert.Equal(beklenen, AffiliateLinkBuilder.ToLocation(url));
 }

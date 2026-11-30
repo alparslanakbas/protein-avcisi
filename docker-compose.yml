@@ -104,6 +104,9 @@ services:
       # tanımsız bırakılan marka için yönlendirme adresi hiç değişmiyor.
       - Affiliate__TrackingCodes__Hardline=${AFFILIATE_HARDLINE}
       - Affiliate__TrackingCodes__SSN=${AFFILIATE_SSN}
+      # ReklamAction ağındaki yayıncı kimliği (aff_id); boşsa ağdaki bayilerin
+      # (Supplementler) adresleri olduğu gibi kalıyor.
+      - Affiliate__ReklamActionAffiliateId=${AFFILIATE_REKLAMACTION}
       - PublicBaseUrl=https://api.proteinavcisi.com.tr
       # ÜRÜN GÖRSELLERİ kendi sunucumuzda tutuluyor. Kaynakların CDN'lerine
       # doğrudan bağlanmak (hotlink) ortalama 280 kB, en kötüsü 2,35 MB

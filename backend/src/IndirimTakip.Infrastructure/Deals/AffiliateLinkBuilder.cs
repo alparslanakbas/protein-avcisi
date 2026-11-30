@@ -16,6 +16,12 @@ public sealed class AffiliateOptions
     /// Farklı bir altyapı kullanan bir marka eklenirse ayrıştırılabilir.
     /// </summary>
     public string ParameterName { get; set; } = "tracking";
+
+    /// <summary>
+    /// ReklamAction (ReklamStore) ağındaki yayıncı kimliğimiz (aff_id). Boşsa ağ bağlantısı kurulmaz, bayi
+    /// adresi olduğu gibi kalır. Örnek: Affiliate__ReklamActionAffiliateId=12345
+    /// </summary>
+    public string? ReklamActionAffiliateId { get; set; }
 }
 
 /// <summary>
@@ -24,12 +30,26 @@ public sealed class AffiliateOptions
 public static class AffiliateLinkBuilder
 {
     /// <summary>
+    /// ReklamAction'daki bayi teklifleri: mağaza alan adı (www'suz) -> teklif kimliği. Ağın izni 30 Kasım 2026'da
+    /// yazılı geldi (teklif sayfası "Fiyat Karşılaştırma"yı yasak gösteriyor, ağ direktörü fiyat karşılaştırma
+    /// sitesinde kullanılabileceğini yazdı). Komisyon %5, çerez 1 saat.
+    /// </summary>
+    private static readonly Dictionary<string, int> ReklamActionTeklifleri = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["supplementler.com"] = 60810,
+    };
+
+    /// <summary>
     /// Kod tanımlıysa adrese takip parametresini ekler, değilse adresi
     /// olduğu gibi döndürür. Adres bozuksa da dokunmaz — yönlendirmenin
-    /// çalışması, takip edilmesinden önce gelir.
+    /// çalışması, takip edilmesinden önce gelir. Ağdaki bir bayinin adresi
+    /// ağın bağlantısıyla sarılır (marka kodundan önce: bayide markanın kodu geçmez).
     /// </summary>
     public static string Apply(string url, string? brandName, AffiliateOptions options)
     {
+        if (AgBaglantisi(url, options) is { } ag)
+            return ag;
+
         if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(brandName))
             return url;
 
@@ -64,6 +84,32 @@ public static class AffiliateLinkBuilder
     }
 
     /// <summary>
+    /// ReklamAction deep link'i: panelin teklif sayfasındaki "Add Deep Link" aracının ürettiği biçimin aynısı
+    /// (30 Kasım 2026, teklif 60810): <c>https://ad.reklm.com/aff_c?offer_id=…&amp;aff_id=…&amp;url=…</c>. Hedef adrese
+    /// reklamverenin istediği UTM'ler ve ağın tıklama anında doldurduğu <c>{affiliate_id}</c>,
+    /// <c>{transaction_id}</c> yer tutucuları ekleniyor; yer tutucuların süslü parantezleri panelde olduğu gibi
+    /// kodlanmadan kalıyor. Ağda olmayan adres ya da tanımsız yayıncı kimliğinde null.
+    /// </summary>
+    private static string? AgBaglantisi(string url, AffiliateOptions options)
+    {
+        if (string.IsNullOrWhiteSpace(options.ReklamActionAffiliateId) ||
+            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
+            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            return null;
+        var host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
+        if (!ReklamActionTeklifleri.TryGetValue(host, out var teklif))
+            return null;
+
+        var fragmentIndex = url.IndexOf('#');
+        var basePart = fragmentIndex >= 0 ? url[..fragmentIndex] : url;
+        var fragment = fragmentIndex >= 0 ? url[fragmentIndex..] : string.Empty;
+        var hedef = $"{basePart}{(basePart.Contains('?') ? '&' : '?')}utm_source=reklamaction&utm_medium=affiliate" +
+                    $"&utm_campaign={{affiliate_id}}&transaction_id={{transaction_id}}{fragment}";
+        var kodlu = Uri.EscapeDataString(hedef).Replace("%7B", "{").Replace("%7D", "}");
+        return $"https://ad.reklm.com/aff_c?offer_id={teklif}&aff_id={Uri.EscapeDataString(options.ReklamActionAffiliateId.Trim())}&url={kodlu}";
+    }
+
+    /// <summary>
     /// Adresi Location başlığının taşıyabileceği hale getirir: yalnız ASCII, dışındaki harfler (ü, ş,
     /// ı...) UTF-8 yüzde kodlamasıyla. Mutlak http(s) adresi olmayan her şey olduğu gibi döner.
     /// </summary>
@@ -72,9 +118,13 @@ public static class AffiliateLinkBuilder
     /// 242 ürünün mağaza adresinde böyle bir harf vardı (209'u Provitamin, ör. "...-90-kapsül"):
     /// "Mağazaya git" bunların hepsinde çalışmıyordu. Şema kontrolü süs değil: Linux'ta "/urun" mutlak
     /// bir file:// adresi olarak ayrıştırılıyor (WheyProof'un CI'ı yakaladı; Windows'ta olmuyor).
+    /// Zaten yalnız yazdırılabilir ASCII olan adres olduğu gibi geçiyor: AbsoluteUri ağ bağlantısındaki
+    /// {affiliate_id} yer tutucularını %7B…%7D'ye çeviriyordu (30 Kasım, testle ölçüldü).
     /// </remarks>
     public static string ToLocation(string url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
-            ? uri.AbsoluteUri
-            : url;
+        !url.AsSpan().ContainsAnyExceptInRange('!', '~')
+            ? url
+            : Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+                ? uri.AbsoluteUri
+                : url;
 }
