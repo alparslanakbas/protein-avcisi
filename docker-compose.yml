@@ -1,3 +1,21 @@
+# Konteyner günlüğü (docker logs) için boyut sınırı. Docker'ın varsayılanı
+# sınırsız: backend'in günlük dosyası 31 saatte 425 MB'a çıkmıştı (30 Kasım),
+# yalnız her deploy konteyneri yeniden oluşturduğu için sıfırlanıyordu; uzun
+# süre deploy olmasa disk dolacaktı. Satırların %99'u EF'in SQL kaydıydı, o
+# artık üretimde kısık (appsettings.Production.json). Sınıra gelince en eski
+# parça siliniyor: 4 × 50 MB, en çok 200 MB.
+#
+# YALNIZ backend ve frontend'de: ikisi her deploy'da zaten yeniden oluşturuluyor.
+# db ya da caddy'nin yapılandırması değişseydi deploy.sh'taki
+# "docker compose up -d caddy" (bağımlılıklarını da yokluyor) onları yeniden
+# oluştururdu: veritabanı ve bütün sitelerin önündeki Caddy gereksiz yere
+# yeniden başlardı. İkisinin günlüğü aylar içinde birkaç MB'ta kaldı.
+x-gunluk-siniri: &gunluk-siniri
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "4"
+
 services:
   # Veritabanı Neon'dan (yönetilen, serverless) buraya taşındı. Neon'un
   # ücretsiz planı compute-SAATİ faturalandırıyor: veritabanı "uyanık"
@@ -59,6 +77,7 @@ services:
   backend:
     build: ./backend
     restart: unless-stopped
+    logging: *gunluk-siniri
     # Site toplamı 1,5 çekirdek / 4 GB (scripts/proteinavcisi.slice).
     cgroup_parent: proteinavcisi.slice
     # Root olmayan kullanıcı (Dockerfile) + hiçbir çekirdek yetkisi yok +
@@ -151,6 +170,7 @@ services:
   frontend:
     build: ./frontend
     restart: unless-stopped
+    logging: *gunluk-siniri
     # Site toplamı 1,5 çekirdek / 4 GB (scripts/proteinavcisi.slice).
     cgroup_parent: proteinavcisi.slice
     # Backend'deki gibi: root olmayan kullanıcı, yetki yok, yükseltme yok.
