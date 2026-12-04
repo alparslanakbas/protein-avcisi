@@ -206,4 +206,30 @@ public class NonSupplementProductFilterTests
     {
         Assert.False(NonSupplementProductFilter.IsAccessoryOrApparel(ad));
     }
+
+    /// <summary>
+    /// 4 Aralık: ProteinOcean'ın karıştırıcı şişesi takviye gibi listeleniyordu.
+    /// Büyük harf ve Türkçe harfler ASCII'ye indirildikten sonra yakalanıyor.
+    /// </summary>
+    [Theory]
+    [InlineData("PROTEINOCN KARIŞTIRICI")]
+    [InlineData("Protein Karıştırıcı Şişe 600 ml")]
+    [InlineData("Elektrikli Karıştırıcılı Shaker")]
+    public void KaristiriciEleniyor(string ad)
+    {
+        Assert.True(NonSupplementProductFilter.IsAccessoryOrApparel(ad));
+    }
+
+    /// <summary>
+    /// "Karıştırılabilir" (kolay karışan toz) karıştırıcı değil; hediye
+    /// karıştırıcı da takviyeyi aksesuar yapmaz (shaker istisnasının aynısı).
+    /// Katalogda bu ikisinin örneği yok (4 Aralık), sınır teste bağlı.
+    /// </summary>
+    [Theory]
+    [InlineData("Kolay Karıştırılabilir Whey Protein 2000 Gr")]
+    [InlineData("Mass Gainer 3000 Gr - Karıştırıcı Hediyeli")]
+    public void KaristirilabilirVeHediyeKaristiriciElenmiyor(string ad)
+    {
+        Assert.False(NonSupplementProductFilter.IsAccessoryOrApparel(ad));
+    }
 }

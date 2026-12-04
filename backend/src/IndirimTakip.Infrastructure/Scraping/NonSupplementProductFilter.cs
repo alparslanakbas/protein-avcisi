@@ -81,7 +81,9 @@ public static partial class NonSupplementProductFilter
             return false;
         }
 
-        var yalnizcaShaker = match.Value.StartsWith("shaker", StringComparison.OrdinalIgnoreCase)
+        // Karıştırıcı da shaker gibi takviyenin yanında hediye verilebilir (4 Aralık).
+        var yalnizcaShaker = (match.Value.StartsWith("shaker", StringComparison.OrdinalIgnoreCase)
+                || match.Value.StartsWith("karistirici", StringComparison.OrdinalIgnoreCase))
             && AccessoryKeywordRegex().Matches(productName).Count == 1;
 
         return !(yalnizcaShaker && GiftedAccessoryRegex().IsMatch(productName));
@@ -179,8 +181,16 @@ public static partial class NonSupplementProductFilter
     // Canlı katalogdaki bütün adlar tarandı: "matara" başka hiçbir şeyi,
     // "water bottle" yalnızca bir su şişesini (Applied Nutrition Lifestyle
     // Water Bottle, fitcarsi) yakalıyor.
+    //
+    // 4 Aralık: "karistirici" eklendi. ProteinOcean'ın "PROTEINOCN KARIŞTIRICI"
+    // ürünü (bir karıştırıcı şişe) 29 Kasım'da besin botunun kuyruğunda takviye
+    // gibi göründü. 5.021 güncel adın tamamı aday sözcüklerle tarandı:
+    // "karistirici" yalnız bu ürünü yakalıyor. Mikser, blender, bidon, termos
+    // gibi başka aday katalogda yok; "band" (Gigi's "Bandırmalık Dip"), "cup"
+    // (bahs "Noodle Cup"), "kutu" (çoklu bar paketleri) ise gerçek ürünler,
+    // kalıba girmedi. "karistirilabilir" (kolay karışan toz) eşleşmez.
     [GeneratedRegex(
-        @"\b(t-?shirt|tisort[a-z]*|sweatshirt|sweatpant[a-z]*|hoodie|kap[u]?son[a-z]*|kolsuz|jogger[a-z]*|tayt|legging[a-z]*|sapka[a-z]*|beyzbol|pillbox|pill ?box|powder ?box|saklama kabi|bileklik[a-z]*|havlu[a-z]*|buff|atlet(i|ler|leri)?|anahtarlik[a-z]*|maskot|huni[a-z]*|shaker[a-z]*|matara[a-z]*|water ?bottle|sort[a-z]*|korse[a-z]*|esofman[a-z]*|canta(si|lar|lari)?|handbag|direnc band[a-z]*|loop band[a-z]*|strap[a-z]*|wrist wrap[a-z]*|agirlik kemer[a-z]*|dip belt[a-z]*|eldiven[a-z]*|hap kutusu|olcu kasig[a-z]*|olcek kasig[a-z]*|bakim seti|seyahat seti|kase(si|ler|leri)?|kuru yemislik|basmati|himalaya tuzu|hardal|sriracha|sweet drops|sos(u|lar|lari)?|ketcap|ketchup|garlic powder|hot chili|cajun|chicken mix|vegetable mix|bbq|sprey yag[i]?|tatlandirici)\b",
+        @"\b(t-?shirt|tisort[a-z]*|sweatshirt|sweatpant[a-z]*|hoodie|kap[u]?son[a-z]*|kolsuz|jogger[a-z]*|tayt|legging[a-z]*|sapka[a-z]*|beyzbol|pillbox|pill ?box|powder ?box|saklama kabi|bileklik[a-z]*|havlu[a-z]*|buff|atlet(i|ler|leri)?|anahtarlik[a-z]*|maskot|huni[a-z]*|shaker[a-z]*|karistirici[a-z]*|matara[a-z]*|water ?bottle|sort[a-z]*|korse[a-z]*|esofman[a-z]*|canta(si|lar|lari)?|handbag|direnc band[a-z]*|loop band[a-z]*|strap[a-z]*|wrist wrap[a-z]*|agirlik kemer[a-z]*|dip belt[a-z]*|eldiven[a-z]*|hap kutusu|olcu kasig[a-z]*|olcek kasig[a-z]*|bakim seti|seyahat seti|kase(si|ler|leri)?|kuru yemislik|basmati|himalaya tuzu|hardal|sriracha|sweet drops|sos(u|lar|lari)?|ketcap|ketchup|garlic powder|hot chili|cajun|chicken mix|vegetable mix|bbq|sprey yag[i]?|tatlandirici)\b",
         RegexOptions.IgnoreCase)]
     private static partial Regex AccessoryKeywordRegex();
 
