@@ -57,4 +57,8 @@ public record ScrapedProduct(
     // Aynı ürün iki satıcıda ayrı kayıt olarak duruyor; barkod (GTIN)
     // olmadığı için satıcılar arası eşleştirme YAPILMIYOR — bkz.
     // `.claude/notlar/scraper-ve-veri.md`, protein7 değerlendirmesi.
-    string? Seller = null);
+    string? Seller = null,
+    // Ürünün kaynaktaki değişmeyen kimliği (Shopify: "shopify:<ürün kimliği>"). Dolu ve taramada
+    // tekilse eşleşme adresten ÖNCE buna bakıyor: mağaza adresi değiştirince ürün kopya açılmıyor,
+    // kaydın adresi güncelleniyor (bkz. Product.ExternalId). Kaynak vermiyorsa null.
+    string? ExternalId = null);

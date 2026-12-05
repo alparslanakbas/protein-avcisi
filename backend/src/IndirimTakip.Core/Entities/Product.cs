@@ -8,6 +8,20 @@ public class Product
 
     public required string Name { get; set; }
     public required string Url { get; set; }
+
+    /// <summary>
+    /// Ürünün kaynaktaki değişmeyen kimliği (şimdilik Shopify: <c>shopify:&lt;ürün kimliği&gt;</c>);
+    /// kaynak vermiyorsa null.
+    /// </summary>
+    /// <remarks>
+    /// Tarama ürünü adresinden buluyordu. Mağaza adresi (Shopify handle) değiştirince eski kayıt
+    /// bayat kalıyor, aynı ürün geçmişsiz yeni bir kayıt olarak açılıyordu: Kiperin 23 Kasım 2026'da
+    /// 60 ürünün adresini kısalttı (eski adres 301 ile yenisine gidiyor, ürün aynı), fiyat geçmişi ve
+    /// besin değeri eski kayıtlarda kaldı. Kimlik adres değişse de aynı kalıyor; eşleşme önce ona
+    /// bakıyor (bkz. ScrapeIngestionService). Değer ilk taramada adres eşleşmesiyle doluyor.
+    /// </remarks>
+    public string? ExternalId { get; set; }
+
     public string? ImageUrl { get; set; }
 
     /// <summary>

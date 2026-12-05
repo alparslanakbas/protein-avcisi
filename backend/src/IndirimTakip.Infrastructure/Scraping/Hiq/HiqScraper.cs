@@ -68,7 +68,8 @@ public partial class HiqScraper(HttpClient httpClient, ILogger<HiqScraper>? logg
                     Description: ExtractDescription(product.BodyHtml),
                     NutritionJson: nutritionJson,
                     ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
-                    InStock: inStock));
+                    InStock: inStock,
+                    ExternalId: ShopifyKatalog.Kimlik(product)));
             }
 
             if (response.Products.Count < 250)

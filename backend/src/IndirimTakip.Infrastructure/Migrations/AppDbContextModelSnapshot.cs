@@ -305,6 +305,10 @@ namespace IndirimTakip.Infrastructure.Migrations
                     b.Property<string>("Description")
                         .HasColumnType("text");
 
+                    b.Property<string>("ExternalId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
                     b.Property<string>("Flavor")
                         .HasColumnType("text");
 

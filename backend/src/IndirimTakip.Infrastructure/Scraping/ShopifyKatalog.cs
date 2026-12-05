@@ -62,6 +62,17 @@ internal static class ShopifyKatalog
         return await OkuAsync(ikinci, sayfa, marka, logger, secenekler, iptal);
     }
 
+    /// <summary>
+    /// Ürünün değişmeyen kimliği, <c>ScrapedProduct.ExternalId</c> için; JSON'da yoksa null.
+    /// </summary>
+    /// <remarks>
+    /// Handle (adres) mağazanın elinde ve değişebiliyor: Kiperin 23 Kasım 2026'da 60 ürünün handle'ını
+    /// kısalttı, Shopify eski adresi 301 ile yenisine yönlendiriyor ama tarama adresle eşleştiği için
+    /// 60 kopya açıldı. Ürün kimliği handle değişince aynı kalıyor. Önekte platform adı var: başka bir
+    /// platformun sayısal kimliği aynı sayıya denk gelse de karışmasın.
+    /// </remarks>
+    internal static string? Kimlik(ShopifyProduct urun) => urun.Id > 0 ? $"shopify:{urun.Id}" : null;
+
     /// <summary>429'un istediği bekleme (saniye ya da tarih); başlık yoksa <paramref name="yoksa"/>.</summary>
     internal static TimeSpan BeklemeSuresi(HttpResponseMessage yanit, TimeSpan yoksa, DateTimeOffset simdi)
     {

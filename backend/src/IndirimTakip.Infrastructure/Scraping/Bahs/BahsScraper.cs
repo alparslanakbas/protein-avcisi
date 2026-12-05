@@ -56,7 +56,8 @@ public sealed class BahsScraper(HttpClient httpClient, ILogger<BahsScraper>? log
                     Category: null,
                     Price: variant.Price,
                     StoreOldPrice: variant.CompareAtPrice > variant.Price ? variant.CompareAtPrice : null,
-                    InStock: product.Variants.Any(v => v.Available)));
+                    InStock: product.Variants.Any(v => v.Available),
+                    ExternalId: ShopifyKatalog.Kimlik(product)));
             }
 
             if (response.Products.Count < 250)

@@ -14,6 +14,10 @@ internal sealed class ShopifyProductsResponse
 
 internal sealed class ShopifyProduct
 {
+    // Handle değişse de aynı kalan ürün kimliği (bkz. ShopifyKatalog.Kimlik).
+    [JsonPropertyName("id")]
+    public long Id { get; set; }
+
     [JsonPropertyName("title")]
     public required string Title { get; set; }
 

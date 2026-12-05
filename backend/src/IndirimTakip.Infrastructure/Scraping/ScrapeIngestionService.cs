@@ -169,6 +169,17 @@ public class ScrapeIngestionService(
         var scrapedCountByUrl = scrapedProducts
             .GroupBy(sp => sp.Url)
             .ToDictionary(g => g.Key, g => g.Count());
+        // Kaynak kimliği (Shopify ürün kimliği) bu taramada TEK ürüne karşılık geliyorsa eşleşmede
+        // adresten önce kullanılıyor (bkz. Product.ExternalId). Aynı kimlik iki ürüne çıkarsa (bir
+        // kaynak varyantları ayrı ürün diye verirse) kimlik kimseyi ayırt etmiyor; o ürünler eskisi
+        // gibi adresle eşleşiyor.
+        var tekilKimlikler = scrapedProducts
+            .Where(sp => sp.ExternalId is not null)
+            .GroupBy(sp => sp.ExternalId!)
+            .Where(g => g.Count() == 1)
+            .Select(g => g.Key)
+            .ToList();
+        var tekilKimlikKumesi = tekilKimlikler.ToHashSet();
 
         // Son kaydedilen fiyat — <lastmod> için "içerik gerçekten değişti mi"
         // kararında kullanılıyor. Korelasyonlu alt sorgu + FirstOrDefault
@@ -179,7 +190,7 @@ public class ScrapeIngestionService(
         // depoda tekrar tekrar sorun cikarmis bir arizadir.
         var lastPrices = await db.Products
             .IgnoreQueryFilters()
-            .Where(p => scrapedUrls.Contains(p.Url))
+            .Where(p => scrapedUrls.Contains(p.Url) || (p.ExternalId != null && tekilKimlikler.Contains(p.ExternalId)))
             .Select(p => new
             {
                 p.Id,
@@ -203,13 +214,21 @@ public class ScrapeIngestionService(
         // Bu ayrım önemli: her zaman isimle eşleştirmek, markanın bir ürünü
         // yeniden adlandırdığı durumda eski satırı öksüz bırakıp yenisini
         // oluştururdu.
-        var existingByUrl = (await db.Products
-                // Ayni sebep: gizli urun burada gorunmezse kopyasi olusur.
-                .IgnoreQueryFilters()
-                .Where(p => scrapedUrls.Contains(p.Url))
-                .ToListAsync(cancellationToken))
+        var mevcutUrunler = await db.Products
+            // Ayni sebep: gizli urun burada gorunmezse kopyasi olusur.
+            .IgnoreQueryFilters()
+            .Where(p => scrapedUrls.Contains(p.Url) || (p.ExternalId != null && tekilKimlikler.Contains(p.ExternalId)))
+            .ToListAsync(cancellationToken);
+        var existingByUrl = mevcutUrunler
             .GroupBy(p => p.Url)
             .ToDictionary(g => g.Key, g => g.ToList());
+        // Aynı kimliği iki kayıt taşıyorsa hangisinin doğru olduğu bilinmiyor; kimlikle eşleşme
+        // yapılmıyor, adres eşleşmesi eskisi gibi karar veriyor.
+        var existingByExternalId = mevcutUrunler
+            .Where(p => p.ExternalId is not null)
+            .GroupBy(p => p.ExternalId!)
+            .Where(g => g.Count() == 1)
+            .ToDictionary(g => g.Key, g => g.Single());
 
         var touchedProducts = new List<Product>();
         // Yalnızca bu taramada İLK KEZ görülen ürünler — IndexNow'a yeni
@@ -231,7 +250,20 @@ public class ScrapeIngestionService(
             var flavor = ProductAttributeParser.ExtractFlavor(scraped.Name);
 
             Product? product = null;
-            if (existingByUrl.TryGetValue(scraped.Url, out var sameUrlProducts))
+            var kimlikleBulundu = false;
+
+            // Önce kaynak kimliği: mağaza adresi değiştirdiyse ürün yeni adresinde de aynı kayıt
+            // (Kiperin 23 Kasım 2026, bkz. Product.ExternalId). Kimlik bu taramada ve veritabanında
+            // tekil olmalı; değilse adres eşleşmesine düşülüyor.
+            if (scraped.ExternalId is not null
+                && tekilKimlikKumesi.Contains(scraped.ExternalId)
+                && existingByExternalId.TryGetValue(scraped.ExternalId, out var ayniKimlik))
+            {
+                product = ayniKimlik;
+                kimlikleBulundu = true;
+            }
+
+            if (product is null && existingByUrl.TryGetValue(scraped.Url, out var sameUrlProducts))
             {
                 // Adres bu markada gerçekten tekil mi? Hem veritabanında hem bu
                 // taramada tek karşılığı varsa eski davranış korunuyor: adresle
@@ -245,9 +277,21 @@ public class ScrapeIngestionService(
                 var tekil = sameUrlProducts.Count == 1
                     && scrapedCountByUrl.GetValueOrDefault(scraped.Url) == 1;
 
-                product = tekil
+                var aday = tekil
                     ? sameUrlProducts[0]
                     : sameUrlProducts.Find(p => p.Name == scraped.Name);
+
+                // Kayıt bu taramadaki BAŞKA bir ürünün kimliğini taşıyorsa adres el değiştirmiş
+                // (iki ürünün handle'ı takas edilmiş): o kayıt kendi ürününe kimlikle gidiyor, bu
+                // ürüne verilmiyor; yoksa iki ürünün fiyat geçmişi tek kayıtta karışırdı. Kimliği bu
+                // taramada olmayan kayıt (ürün mağazada silinip aynı adresle yeniden açılmış) adresle
+                // eşleşmeye devam ediyor, kimliği aşağıda güncelleniyor.
+                if (aday?.ExternalId is { } adayKimligi
+                    && adayKimligi != scraped.ExternalId
+                    && tekilKimlikKumesi.Contains(adayKimligi))
+                    aday = null;
+
+                product = aday;
             }
 
             if (product is null)
@@ -257,6 +301,7 @@ public class ScrapeIngestionService(
                     Brand = ResolveBrand(scraped.BrandName ?? scraper.BrandName),
                     Name = scraped.Name,
                     Url = scraped.Url,
+                    ExternalId = scraped.ExternalId,
                     ImageUrl = scraped.ImageUrl,
                     Category = category,
                     Size = size,
@@ -315,6 +360,17 @@ public class ScrapeIngestionService(
 
                 if (meaningfulChange)
                     product.ContentUpdatedAt = DateTimeOffset.UtcNow;
+
+                // Kimlik adres eşleşmesiyle de yazılıyor: mevcut kayıtlar ilk taramada kimlik kazanıyor,
+                // mağaza ürünü silip aynı adresle yeniden açtıysa yeni kimlik eskisinin yerine geçiyor.
+                if (scraped.ExternalId is not null)
+                    product.ExternalId = scraped.ExternalId;
+                if (kimlikleBulundu && product.Url != scraped.Url)
+                {
+                    logger.LogInformation("{Kaynak}: '{Ad}' adresi değişmiş, kayıt kimlikle bulundu: {Eski} -> {Yeni}",
+                        scraper.BrandName, scraped.Name, product.Url, scraped.Url);
+                    product.Url = scraped.Url;
+                }
 
                 product.Name = scraped.Name;
                 // Marka da güncelleniyor. Eskiden yalnızca ürün İLK kaydedilirken

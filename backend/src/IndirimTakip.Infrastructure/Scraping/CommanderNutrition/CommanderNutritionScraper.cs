@@ -68,7 +68,8 @@ public class CommanderNutritionScraper(HttpClient httpClient, ILogger<CommanderN
                     Category: string.IsNullOrWhiteSpace(product.ProductType) ? null : product.ProductType,
                     Price: variant.Price,
                     StoreOldPrice: variant.CompareAtPrice > variant.Price ? variant.CompareAtPrice : null,
-                    InStock: product.Variants.Any(v => v.Available)));
+                    InStock: product.Variants.Any(v => v.Available),
+                    ExternalId: ShopifyKatalog.Kimlik(product)));
             }
 
             if (response.Products.Count < 250)

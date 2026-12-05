@@ -56,6 +56,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             p.Property(x => x.Name).HasMaxLength(500);
             p.Property(x => x.Url).HasMaxLength(1000);
+            // "shopify:" + 64 bitlik kimlik (en fazla 20 hane).
+            p.Property(x => x.ExternalId).HasMaxLength(100);
             // Yalnizca dosya adi tutuluyor (24 hex + ".webp" = 29 karakter);
             // dizin ve genel adres yapilandirmadan geliyor, veriye gomulmuyor.
             p.Property(x => x.LocalImagePath).HasMaxLength(64);
