@@ -5,8 +5,12 @@ namespace IndirimTakip.Infrastructure.Telegram;
 
 public interface ITelegramGonderici
 {
-    /// <summary>Kanala HTML biçimli mesaj gönderir; Telegram reddederse <see cref="TelegramHatasi"/> fırlatır.</summary>
-    Task GonderAsync(string kanal, string mesajHtml, CancellationToken cancellationToken);
+    /// <summary>
+    /// Kanala ya da sohbete mesaj gönderir: <paramref name="html"/> ise Telegram'ın HTML biçimiyle, değilse
+    /// düz metin (WhatsApp'a yapıştırılacak metnin yıldızları biçime dönüşmesin). Telegram reddederse
+    /// <see cref="TelegramHatasi"/> fırlatır.
+    /// </summary>
+    Task GonderAsync(string sohbet, string metin, bool html, CancellationToken cancellationToken);
 }
 
 /// <summary>Telegram'ın reddettiği gönderim (yanlış anahtar, bot kanalda yönetici değil…).</summary>
@@ -22,20 +26,16 @@ public sealed class TelegramHatasi(int durum, string aciklama) : Exception($"Tel
 /// </summary>
 public sealed class TelegramGonderici(HttpClient http, IConfiguration configuration) : ITelegramGonderici
 {
-    public async Task GonderAsync(string kanal, string mesajHtml, CancellationToken cancellationToken)
+    public async Task GonderAsync(string sohbet, string metin, bool html, CancellationToken cancellationToken)
     {
         var anahtar = configuration["Telegram:BotToken"]?.Trim();
         if (string.IsNullOrEmpty(anahtar))
             throw new InvalidOperationException("Telegram:BotToken tanımlı değil.");
 
-        var govde = new
-        {
-            chat_id = kanal,
-            text = mesajHtml,
-            parse_mode = "HTML",
-            // Beş bağlantılı mesajda ilk bağlantının önizlemesi listeyi ezip geçiyor.
-            link_preview_options = new { is_disabled = true },
-        };
+        // Beş bağlantılı mesajda ilk bağlantının önizlemesi listeyi ezip geçiyor: iki biçimde de kapalı.
+        object govde = html
+            ? new { chat_id = sohbet, text = metin, parse_mode = "HTML", link_preview_options = new { is_disabled = true } }
+            : new { chat_id = sohbet, text = metin, link_preview_options = new { is_disabled = true } };
         // "./" ŞART: anahtar "123456789:AAH…" biçiminde ve göreli adresin ilk bölümünde iki nokta olunca
         // "bot123456789:" şema sayılıp adres mutlak okunuyor (istek hiç gitmez). Test bunu sabitliyor.
         using var yanit = await http.PostAsJsonAsync($"./bot{anahtar}/sendMessage", govde, cancellationToken);

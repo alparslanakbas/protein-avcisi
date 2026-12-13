@@ -145,6 +145,9 @@ services:
       # zamanlayıcı atmıyor: önizlemeden sonra POST /api/dev/telegram/paylas ile elle.
       - Telegram__BotToken=${TELEGRAM_BOT_TOKEN:-}
       - Telegram__Kanal=${TELEGRAM_KANAL:-}
+      # Kanal mesajından sonra aynı içeriğin WhatsApp metni bu sohbete gider (WhatsApp kanalına elle
+      # yapıştırılıyor). Kişinin Telegram kimliği: depoda değil, .env'de. Boşsa gönderilmez.
+      - Telegram__YoneticiSohbet=${TELEGRAM_YONETICI_SOHBET:-}
       - DescriptionBackfill__Enabled=true
     expose:
       - "8080"

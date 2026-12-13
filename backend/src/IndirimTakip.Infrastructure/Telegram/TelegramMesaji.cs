@@ -98,8 +98,7 @@ public static class TelegramMesaji
             metin.Append('\n').Append(i + 1).Append(". <a href=\"").Append(Kodla(adres)).Append("\">")
                 .Append(Kodla(UrunAdi(d))).Append("</a>\n");
             metin.Append("<b>").Append(Fiyat(d.CurrentPrice)).Append("</b> · olağan ").Append(Fiyat(d.ReferencePrice))
-                .Append(" · %").Append(Math.Round(d.DiscountPercent, MidpointRounding.AwayFromZero).ToString("0", Tr))
-                .Append(" düşük");
+                .Append(" · %").Append(Yuzde(d)).Append(" düşük");
             // Bayi satırı: mağaza markanın kendisi değil, okuyucu nereden alacağını bilsin.
             if (!string.IsNullOrWhiteSpace(d.Seller))
                 metin.Append(" · ").Append(Kodla(d.Seller.Trim()));
@@ -112,6 +111,40 @@ public static class TelegramMesaji
             .Append("</a>");
         return metin.ToString();
     }
+
+    /// <summary>
+    /// Aynı mesajın WhatsApp kanalına ELLE yapıştırılacak hali (13 Aralık, kullanıcı kararı: WhatsApp'ta
+    /// resmî kanal API'si yok, resmî olmayan otomasyon numarayı riske atıyor). Düz metin: kalın yazı
+    /// WhatsApp'ın *…* biçiminde, bağlantılar açık adres. Kaynak utm_source=whatsapp: iki kanal ayrı sayılsın.
+    /// </summary>
+    public static string WhatsApp(IReadOnlyList<DealDto> indirimler, DateOnly gun, string siteAdresi)
+    {
+        var site = siteAdresi.TrimEnd('/');
+        var metin = new StringBuilder();
+        metin.Append("*Günün gerçek indirimleri* · ").Append(gun.ToString("d MMMM", Tr)).Append('\n');
+        metin.Append("Fiyat geçmişine göre gerçekten düşenler: bugünkü fiyat, son 30 günün olağan fiyatının altında.\n");
+
+        for (var i = 0; i < indirimler.Count; i++)
+        {
+            var d = indirimler[i];
+            metin.Append('\n').Append(i + 1).Append(". ").Append(Sade(UrunAdi(d))).Append('\n');
+            metin.Append('*').Append(Fiyat(d.CurrentPrice)).Append("* · olağan ").Append(Fiyat(d.ReferencePrice))
+                .Append(" · %").Append(Yuzde(d)).Append(" düşük");
+            if (!string.IsNullOrWhiteSpace(d.Seller))
+                metin.Append(" · ").Append(Sade(d.Seller.Trim()));
+            metin.Append('\n').Append(site).Append("/urun/").Append(d.ProductId).Append("?utm_source=whatsapp\n");
+        }
+
+        metin.Append("\nFiyatlar paylaşıldığı andaki fiyatlar; mağazada değişebilir.\n");
+        metin.Append("Bütün gerçek indirimler: ").Append(site).Append("/?utm_source=whatsapp");
+        return metin.ToString();
+    }
+
+    private static string Yuzde(DealDto d) =>
+        Math.Round(d.DiscountPercent, MidpointRounding.AwayFromZero).ToString("0", Tr);
+
+    // WhatsApp'ın biçim işaretleri (*kalın*, _italik_, ~üstü çizili~) ürün adında kendiliğinden biçim açmasın.
+    private static string Sade(string s) => s.Replace("*", string.Empty).Replace("_", " ").Replace("~", string.Empty);
 
     /// <summary>Ürün adı markayla başlamıyorsa başına marka eklenir ("ProteinOcean Whey…").</summary>
     internal static string UrunAdi(DealDto d)

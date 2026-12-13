@@ -19,6 +19,7 @@ internal static class AdminTelegramEndpoints
                 ilkPaylasimYapildi = await telegram.IlkPaylasimYapildiMiAsync(ct),
                 adet = taslak?.Indirimler.Count ?? 0,
                 mesaj = taslak?.Mesaj,
+                whatsapp = taslak?.WhatsApp,
             });
         }).RequireAdminKey(adminApiKey);
 

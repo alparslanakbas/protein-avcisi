@@ -2,21 +2,27 @@ using IndirimTakip.Core.Entities;
 using IndirimTakip.Infrastructure.Deals;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 
 namespace IndirimTakip.Infrastructure.Telegram;
 
-public sealed record TelegramTaslak(string Mesaj, IReadOnlyList<DealDto> Indirimler);
+/// <param name="Mesaj">Telegram kanalı için HTML.</param>
+/// <param name="WhatsApp">Aynı içeriğin WhatsApp kanalına elle yapıştırılacak düz metni.</param>
+public sealed record TelegramTaslak(string Mesaj, string WhatsApp, IReadOnlyList<DealDto> Indirimler);
 
 /// <summary>
 /// Telegram kanalının günlük gerçek indirim mesajı: seçim, gönderim ve paylaşım kaydı.
 /// </summary>
 /// <remarks>
 /// Seçim bültenle aynı sorgudan (<see cref="DealsQueryService.GetDealsAsync"/>, yalnız gerçek
-/// indirimler): kanal sitenin vaadinden başka bir şey söylemesin. Ayarlar: <c>Telegram:BotToken</c>
-/// ve <c>Telegram:Kanal</c> (.env), <c>Telegram:Adet</c> (5), <c>Telegram:TekrarGun</c> (7).
+/// indirimler): kanal sitenin vaadinden başka bir şey söylemesin. Ayarlar: <c>Telegram:BotToken</c>,
+/// <c>Telegram:Kanal</c> ve <c>Telegram:YoneticiSohbet</c> (.env), <c>Telegram:Adet</c> (5),
+/// <c>Telegram:TekrarGun</c> (7). Yönetici sohbeti tanımlıysa kanal mesajından sonra aynı içeriğin
+/// WhatsApp metni oraya gider: WhatsApp kanalına elle yapıştırılıyor (resmî kanal API'si yok).
 /// </remarks>
 public sealed class TelegramGunlukIndirim(
-    AppDbContext db, DealsQueryService dealsQuery, ITelegramGonderici gonderici, IConfiguration configuration)
+    AppDbContext db, DealsQueryService dealsQuery, ITelegramGonderici gonderici, IConfiguration configuration,
+    ILogger<TelegramGunlukIndirim> logger)
 {
     // Türkiye 2016'dan beri yaz saati uygulamıyor: sabit +3. Konteynerde saat dilimi veritabanına
     // (tzdata) güvenmek yerine sabit fark.
@@ -48,7 +54,8 @@ public sealed class TelegramGunlukIndirim(
 
         var site = configuration["FrontendBaseUrl"] ?? "https://www.proteinavcisi.com.tr";
         var gun = DateOnly.FromDateTime(simdi.ToOffset(TurkiyeSaati).DateTime);
-        return new TelegramTaslak(TelegramMesaji.Olustur(secilen, gun, site), secilen);
+        return new TelegramTaslak(
+            TelegramMesaji.Olustur(secilen, gun, site), TelegramMesaji.WhatsApp(secilen, gun, site), secilen);
     }
 
     /// <summary>Mesajı kanala gönderir ve paylaşılanları kaydeder; paylaşılan indirim sayısını döner.</summary>
@@ -63,7 +70,7 @@ public sealed class TelegramGunlukIndirim(
         if (taslak is null)
             return 0;
 
-        await gonderici.GonderAsync(kanal, taslak.Mesaj, cancellationToken);
+        await gonderici.GonderAsync(kanal, taslak.Mesaj, html: true, cancellationToken);
 
         // Kayıt gönderimden SONRA: gönderilemeyen mesajın ürünleri yarın yeniden denenebilsin.
         foreach (var d in taslak.Indirimler)
@@ -74,7 +81,30 @@ public sealed class TelegramGunlukIndirim(
                 PaylasildiAt = simdi,
             });
         await db.SaveChangesAsync(cancellationToken);
+
+        await WhatsAppMetniniGonderAsync(taslak.WhatsApp, cancellationToken);
         return taslak.Indirimler.Count;
+    }
+
+    /// <summary>
+    /// WhatsApp metnini yönetici sohbetine düz metin olarak gönderir (tanımlı değilse hiçbir şey yapmaz).
+    /// Başarısızlık kanal mesajını geri almıyor: yalnız günlüğe yazılıyor, metin önizlemeden de alınabilir.
+    /// </summary>
+    public async Task<bool> WhatsAppMetniniGonderAsync(string metin, CancellationToken cancellationToken)
+    {
+        var sohbet = configuration["Telegram:YoneticiSohbet"]?.Trim();
+        if (string.IsNullOrEmpty(sohbet))
+            return false;
+        try
+        {
+            await gonderici.GonderAsync(sohbet, metin, html: false, cancellationToken);
+            return true;
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Telegram: WhatsApp metni yönetici sohbetine gönderilemedi.");
+            return false;
+        }
     }
 
     /// <summary>Kanala şimdiye kadar hiç paylaşım yapıldı mı (ilki elle, önizlemeden sonra yapılıyor).</summary>

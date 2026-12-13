@@ -117,6 +117,21 @@ public class TelegramMesajiTests
     }
 
     [Fact]
+    public void WhatsApp_metni_duz_yildizli_ve_acik_adresli()
+    {
+        var metin = TelegramMesaji.WhatsApp(
+            new[] { Indirim(3139, "Creatine *Mono*_hydrate & Co", 552, 1039.2m, 46.88m, marka: "Grizzone", satici: "supplementler.com") },
+            new DateOnly(2026, 12, 13), "https://www.proteinavcisi.com.tr/");
+
+        Assert.StartsWith("*Günün gerçek indirimleri* · 13 Aralık\n", metin);
+        // Ürün adındaki biçim işaretleri sökülüyor; HTML kaçırma yok (WhatsApp düz metin).
+        Assert.Contains("\n1. Grizzone Creatine Mono hydrate & Co\n*552 TL* · olağan 1.039,20 TL · %47 düşük · supplementler.com\n", metin);
+        Assert.Contains("\nhttps://www.proteinavcisi.com.tr/urun/3139?utm_source=whatsapp\n", metin);
+        Assert.EndsWith("Bütün gerçek indirimler: https://www.proteinavcisi.com.tr/?utm_source=whatsapp", metin);
+        Assert.DoesNotContain("<", metin);
+    }
+
+    [Fact]
     public void Marka_oneki_turkce_buyuk_kucuk_harfle_taniniyor()
     {
         // Kültürsüz karşılaştırmada "İ" ile "i" eşleşmez ve marka iki kez yazılırdı.
@@ -151,7 +166,7 @@ public class TelegramMesajiTests
     {
         var (gonderici, isleyici) = Gonderici(HttpStatusCode.OK, "{\"ok\":true}");
 
-        await gonderici.GonderAsync("@proteinavcisi", "<b>x</b>", default);
+        await gonderici.GonderAsync("@proteinavcisi", "<b>x</b>", html: true, default);
 
         // Anahtardaki iki nokta adresi şemalı okutmasın ("bot123456789:" şema değil).
         Assert.Equal("https://api.telegram.org/bot123456789:GIZLI-anahtar/sendMessage", isleyici.Adres!.AbsoluteUri);
@@ -162,12 +177,25 @@ public class TelegramMesajiTests
     }
 
     [Fact]
+    public async Task Duz_metin_ayristirma_kipi_olmadan_gidiyor()
+    {
+        // WhatsApp metni: yıldızlar Telegram'da biçime dönüşmesin, kopyalanınca aynen kalsın.
+        var (gonderici, isleyici) = Gonderici(HttpStatusCode.OK, "{\"ok\":true}");
+
+        await gonderici.GonderAsync("123456", "*552 TL*", html: false, default);
+
+        using var json = JsonDocument.Parse(isleyici.Govde!);
+        Assert.Equal("*552 TL*", json.RootElement.GetProperty("text").GetString());
+        Assert.False(json.RootElement.TryGetProperty("parse_mode", out _));
+    }
+
+    [Fact]
     public async Task Telegram_reddedince_hata_anahtari_tasimiyor()
     {
         var (gonderici, _) = Gonderici(HttpStatusCode.Forbidden,
             "{\"ok\":false,\"error_code\":403,\"description\":\"Forbidden: bot is not a member of the channel chat\"}");
 
-        var hata = await Assert.ThrowsAsync<TelegramHatasi>(() => gonderici.GonderAsync("@kanal", "x", default));
+        var hata = await Assert.ThrowsAsync<TelegramHatasi>(() => gonderici.GonderAsync("@kanal", "x", html: true, default));
 
         Assert.Equal(403, hata.Durum);
         Assert.Contains("not a member", hata.Message);
