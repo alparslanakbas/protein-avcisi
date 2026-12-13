@@ -1,0 +1,90 @@
+using IndirimTakip.Core.Entities;
+using IndirimTakip.Infrastructure.Deals;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+
+namespace IndirimTakip.Infrastructure.Telegram;
+
+public sealed record TelegramTaslak(string Mesaj, IReadOnlyList<DealDto> Indirimler);
+
+/// <summary>
+/// Telegram kanalının günlük gerçek indirim mesajı: seçim, gönderim ve paylaşım kaydı.
+/// </summary>
+/// <remarks>
+/// Seçim bültenle aynı sorgudan (<see cref="DealsQueryService.GetDealsAsync"/>, yalnız gerçek
+/// indirimler): kanal sitenin vaadinden başka bir şey söylemesin. Ayarlar: <c>Telegram:BotToken</c>
+/// ve <c>Telegram:Kanal</c> (.env), <c>Telegram:Adet</c> (5), <c>Telegram:TekrarGun</c> (7).
+/// </remarks>
+public sealed class TelegramGunlukIndirim(
+    AppDbContext db, DealsQueryService dealsQuery, ITelegramGonderici gonderici, IConfiguration configuration)
+{
+    // Türkiye 2016'dan beri yaz saati uygulamıyor: sabit +3. Konteynerde saat dilimi veritabanına
+    // (tzdata) güvenmek yerine sabit fark.
+    private static readonly TimeSpan TurkiyeSaati = TimeSpan.FromHours(3);
+
+    public bool AyarliMi =>
+        !string.IsNullOrWhiteSpace(configuration["Telegram:BotToken"])
+        && !string.IsNullOrWhiteSpace(configuration["Telegram:Kanal"]);
+
+    /// <summary>Şu an paylaşılacak mesaj; paylaşılacak yeni gerçek indirim yoksa null.</summary>
+    public async Task<TelegramTaslak?> HazirlaAsync(DateTimeOffset simdi, CancellationToken cancellationToken)
+    {
+        var adet = Math.Clamp(configuration.GetValue("Telegram:Adet", 5), 1, 10);
+        var tekrarGun = Math.Clamp(configuration.GetValue("Telegram:TekrarGun", 7), 1, 60);
+
+        // Fazlası isteniyor: bayat, stoksuz, kopya ve yakında paylaşılmış satırlar elenince
+        // yine de istenen kadar kalsın.
+        var adaylar = await dealsQuery.GetDealsAsync(
+            referenceWindowDays: 30, brands: null, categories: null, sellers: null, search: null,
+            minPrice: null, maxPrice: null, onlyDiscounted: true, onlyStoreDiscounted: false,
+            sortBy: null, page: 1, pageSize: 40, cancellationToken);
+        var sonPaylasilan = await SonPaylasilanlarAsync(db, simdi.AddDays(-tekrarGun), cancellationToken);
+
+        var secilen = TelegramMesaji.Sec(adaylar.Items, sonPaylasilan, adet);
+        if (secilen.Count == 0)
+            return null;
+
+        var site = configuration["FrontendBaseUrl"] ?? "https://www.proteinavcisi.com.tr";
+        var gun = DateOnly.FromDateTime(simdi.ToOffset(TurkiyeSaati).DateTime);
+        return new TelegramTaslak(TelegramMesaji.Olustur(secilen, gun, site), secilen);
+    }
+
+    /// <summary>Mesajı kanala gönderir ve paylaşılanları kaydeder; paylaşılan indirim sayısını döner.</summary>
+    public async Task<int> PaylasAsync(CancellationToken cancellationToken)
+    {
+        var kanal = configuration["Telegram:Kanal"]?.Trim();
+        if (string.IsNullOrEmpty(kanal))
+            throw new InvalidOperationException("Telegram:Kanal tanımlı değil.");
+
+        var simdi = DateTimeOffset.UtcNow;
+        var taslak = await HazirlaAsync(simdi, cancellationToken);
+        if (taslak is null)
+            return 0;
+
+        await gonderici.GonderAsync(kanal, taslak.Mesaj, cancellationToken);
+
+        // Kayıt gönderimden SONRA: gönderilemeyen mesajın ürünleri yarın yeniden denenebilsin.
+        foreach (var d in taslak.Indirimler)
+            db.TelegramPaylasimlari.Add(new TelegramPaylasimi
+            {
+                ProductId = TelegramMesaji.Kimlik(d),
+                Fiyat = d.CurrentPrice,
+                PaylasildiAt = simdi,
+            });
+        await db.SaveChangesAsync(cancellationToken);
+        return taslak.Indirimler.Count;
+    }
+
+    /// <summary>Kanala şimdiye kadar hiç paylaşım yapıldı mı (ilki elle, önizlemeden sonra yapılıyor).</summary>
+    public Task<bool> IlkPaylasimYapildiMiAsync(CancellationToken cancellationToken) =>
+        db.TelegramPaylasimlari.AnyAsync(cancellationToken);
+
+    /// <summary>Sınırdan bu yana paylaşılan ürünler ve paylaşıldıkları en düşük fiyat.</summary>
+    internal static Task<Dictionary<int, decimal>> SonPaylasilanlarAsync(
+        AppDbContext db, DateTimeOffset sinir, CancellationToken cancellationToken) =>
+        db.TelegramPaylasimlari
+            .Where(p => p.PaylasildiAt >= sinir)
+            .GroupBy(p => p.ProductId)
+            .Select(g => new { Urun = g.Key, Fiyat = g.Min(p => p.Fiyat) })
+            .ToDictionaryAsync(x => x.Urun, x => x.Fiyat, cancellationToken);
+}

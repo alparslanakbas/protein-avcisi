@@ -46,6 +46,7 @@ using IndirimTakip.Infrastructure.Scraping.Bahs;
 using IndirimTakip.Infrastructure.Scraping.Proteinim;
 using IndirimTakip.Infrastructure.Scraping.ProteinPazari;
 using IndirimTakip.Infrastructure.Subscribers;
+using IndirimTakip.Infrastructure.Telegram;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -541,6 +542,16 @@ public static class DependencyInjection
         services.AddScoped<ProductWatchNotifier>();
         services.AddScoped<FavoriteService>();
         services.AddHostedService<DigestBackgroundService>();
+
+        // Telegram kanalına günlük gerçek indirim mesajı. Bot anahtarı adresin içinde gidiyor:
+        // bu istemcinin HttpClient günlüğü kapalı, yoksa her istek anahtarı günlüğe yazardı.
+        services.AddHttpClient<ITelegramGonderici, TelegramGonderici>(client =>
+        {
+            client.BaseAddress = new Uri("https://api.telegram.org/");
+            client.Timeout = TimeSpan.FromSeconds(20);
+        }).RemoveAllLoggers();
+        services.AddScoped<TelegramGunlukIndirim>();
+        services.AddHostedService<TelegramGunlukIndirimBackgroundService>();
 
         return services;
     }

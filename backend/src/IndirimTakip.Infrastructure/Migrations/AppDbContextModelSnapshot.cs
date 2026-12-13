@@ -577,6 +577,31 @@ namespace IndirimTakip.Infrastructure.Migrations
                     b.ToTable("Subscribers");
                 });
 
+            modelBuilder.Entity("IndirimTakip.Core.Entities.TelegramPaylasimi", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Fiyat")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<DateTimeOffset>("PaylasildiAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaylasildiAt");
+
+                    b.ToTable("TelegramPaylasimlari");
+                });
+
             modelBuilder.Entity("IndirimTakip.Core.Entities.Coupon", b =>
                 {
                     b.HasOne("IndirimTakip.Core.Entities.Brand", "Brand")

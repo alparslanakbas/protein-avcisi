@@ -17,6 +17,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<BackgroundJobRun> BackgroundJobRuns => Set<BackgroundJobRun>();
     public DbSet<AdminOperationFailure> AdminOperationFailures => Set<AdminOperationFailure>();
     public DbSet<PriceIndexMonth> PriceIndexMonths => Set<PriceIndexMonth>();
+    public DbSet<TelegramPaylasimi> TelegramPaylasimlari => Set<TelegramPaylasimi>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -182,6 +183,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
             // Ay × kategori başına tek satır: geçici ay her taramada silinip yeniden yazılıyor, iki satır kalırsa
             // sayfa hangisini göstereceğini bilemezdi.
             e.HasIndex(x => new { x.Month, x.Category }).IsUnique();
+        });
+
+        modelBuilder.Entity<TelegramPaylasimi>(e =>
+        {
+            e.Property(x => x.Fiyat).HasPrecision(10, 2);
+            // Günlük mesaj yalnız son birkaç günün paylaşımlarına bakıyor.
+            e.HasIndex(x => x.PaylasildiAt);
         });
     }
 }

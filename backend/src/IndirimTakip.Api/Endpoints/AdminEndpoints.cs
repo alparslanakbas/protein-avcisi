@@ -23,6 +23,7 @@ internal static class AdminEndpoints
         app.MapAdminAboneEndpoints(adminApiKey);
         app.MapAdminGozlemEndpoints(adminApiKey);
         app.MapAdminBesinBotuEndpoints(adminApiKey);
+        app.MapAdminTelegramEndpoints(adminApiKey);
     }
 }
 

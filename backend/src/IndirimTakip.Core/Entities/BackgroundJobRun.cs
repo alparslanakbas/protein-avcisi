@@ -48,4 +48,7 @@ public static class BackgroundJobNames
     // Aralıkla değil sabit saatte (21:00 UTC); deploy'un yarıda kestiği ya da
     // kaçırılan gün açılışta telafi ediliyor (PersistedSchedule.RunDailyAsync).
     public const string GunlukTarama = "gunluk-tarama";
+
+    // Telegram kanalına günlük gerçek indirim mesajı (varsayılan 07:00 UTC = 10:00 TSİ).
+    public const string TelegramGunluk = "telegram-gunluk";
 }

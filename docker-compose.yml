@@ -140,6 +140,11 @@ services:
       - Cors__AllowedOrigins__1=https://www.proteinavcisi.com.tr
       - Scraping__Enabled=true
       - Digest__Enabled=true
+      # Telegram kanalına günlük gerçek indirim mesajı (TelegramGunlukIndirimBackgroundService).
+      # Anahtar ve kanal yalnız .env'de; ikisinden biri boşsa iş hiç başlamıyor. İlk mesajı
+      # zamanlayıcı atmıyor: önizlemeden sonra POST /api/dev/telegram/paylas ile elle.
+      - Telegram__BotToken=${TELEGRAM_BOT_TOKEN:-}
+      - Telegram__Kanal=${TELEGRAM_KANAL:-}
       - DescriptionBackfill__Enabled=true
     expose:
       - "8080"

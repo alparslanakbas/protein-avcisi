@@ -1,0 +1,200 @@
+using System.Net;
+using System.Text.Json;
+using IndirimTakip.Core.Entities;
+using IndirimTakip.Infrastructure.Deals;
+using IndirimTakip.Infrastructure.Telegram;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Npgsql;
+
+namespace IndirimTakip.Infrastructure.Tests;
+
+/// <summary>Telegram kanalının günlük mesajı: seçim, metin ve gönderim.</summary>
+public class TelegramMesajiTests
+{
+    private static DealDto Indirim(int id, string ad, decimal fiyat, decimal olagan, decimal yuzde = 30,
+        string marka = "ProteinOcean", string? satici = null, bool bayat = false, bool? stokta = true, int? kanonik = null) =>
+        new(ProductId: id, ProductName: ad, ProductUrl: "https://example.com/p", ImageUrl: null, Category: "protein-tozu",
+            Size: null, Flavor: null, ServingSizeGrams: null, ServingsPerPackage: null, Description: null,
+            NutritionJson: null, ProteinPerServingGrams: null, BrandName: marka, CurrentPrice: fiyat,
+            ReferencePrice: olagan, DiscountPercent: yuzde, StoreOldPrice: null, StoreDiscountPercent: null,
+            ScrapedAt: DateTimeOffset.UtcNow, IsAtThirtyDayLow: false, IsStale: bayat, InStock: stokta,
+            Seller: satici, CanonicalProductId: kanonik);
+
+    private static readonly Dictionary<int, decimal> Bos = new();
+
+    [Fact]
+    public void Bayat_stoksuz_ve_kopya_satirlar_girmiyor()
+    {
+        var adaylar = new[]
+        {
+            Indirim(1, "Whey 2 kg", 1000, 1500, bayat: true),
+            Indirim(2, "Kreatin 300 g", 400, 600, stokta: false),
+            Indirim(3, "Whey Isolate 1 kg", 900, 1300),
+            Indirim(4, "Whey Isolate 1 kg", 950, 1300, satici: "bayi.example"), // aynı ürün başka bayide
+            Indirim(5, "Whey Isolate 1kg", 920, 1300, kanonik: 3),               // bayi kopyası
+            Indirim(6, "BCAA 400 g", 300, 450, stokta: null),                     // stok bilinmiyor: giriyor
+        };
+
+        Assert.Equal(new[] { 3, 6 }, TelegramMesaji.Sec(adaylar, Bos, 5).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Yakinda_paylasilan_yalniz_daha_da_ucuzladiysa_yeniden_giriyor()
+    {
+        var adaylar = new[] { Indirim(1, "Whey", 1000, 1500), Indirim(2, "Kreatin", 390, 600), Indirim(3, "BCAA", 300, 450) };
+        var paylasilan = new Dictionary<int, decimal> { [1] = 1000, [2] = 400 };
+
+        Assert.Equal(new[] { 2, 3 }, TelegramMesaji.Sec(adaylar, paylasilan, 5).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Adet_siniri_sitenin_sirasini_koruyor()
+    {
+        var adaylar = Enumerable.Range(1, 8).Select(i => Indirim(i, $"Ürün {i}", 100, 200)).ToList();
+
+        Assert.Equal(new[] { 1, 2, 3 }, TelegramMesaji.Sec(adaylar, Bos, 3).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Mesaj_turkce_fiyat_izlenen_baglanti_ve_kacisli_ad_tasiyor()
+    {
+        var indirimler = new[]
+        {
+            Indirim(3139, "Creatine <Monohydrate> & Co", 552, 1039.2m, 46.88m, marka: "Grizzone"),
+            Indirim(42, "ProteinOcean Whey 2 kg", 1499, 4399, 65.92m, satici: "supplementler.com"),
+        };
+
+        var mesaj = TelegramMesaji.Olustur(indirimler, new DateOnly(2026, 12, 13), "https://www.proteinavcisi.com.tr/");
+
+        Assert.StartsWith("<b>Günün gerçek indirimleri</b> · 13 Aralık\n", mesaj);
+        Assert.Contains("1. <a href=\"https://www.proteinavcisi.com.tr/urun/3139?utm_source=telegram&amp;utm_medium=social&amp;utm_campaign=gunluk-indirim\">Grizzone Creatine &lt;Monohydrate&gt; &amp; Co</a>\n", mesaj);
+        Assert.Contains("<b>552 TL</b> · olağan 1.039,20 TL · %47 düşük\n", mesaj);
+        // Ad markayla başlıyorsa marka iki kez yazılmıyor; bayi satırında mağaza adı var.
+        Assert.Contains(">ProteinOcean Whey 2 kg</a>\n", mesaj);
+        Assert.Contains("<b>1.499 TL</b> · olağan 4.399 TL · %66 düşük · supplementler.com\n", mesaj);
+        Assert.EndsWith(">proteinavcisi.com.tr</a>", mesaj);
+        Assert.True(mesaj.Length < 4096, "Telegram'ın tek mesaj sınırı");
+    }
+
+    [Fact]
+    public void Marka_oneki_turkce_buyuk_kucuk_harfle_taniniyor()
+    {
+        // Kültürsüz karşılaştırmada "İ" ile "i" eşleşmez ve marka iki kez yazılırdı.
+        Assert.Equal("intense Whey", TelegramMesaji.UrunAdi(Indirim(1, "intense Whey", 100, 200, marka: "İntense")));
+    }
+
+    private sealed class Yakalayici(HttpStatusCode durum, string govde) : HttpMessageHandler
+    {
+        public Uri? Adres { get; private set; }
+        public string? Govde { get; private set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Adres = request.RequestUri;
+            Govde = await request.Content!.ReadAsStringAsync(ct);
+            return new HttpResponseMessage(durum) { Content = new StringContent(govde) };
+        }
+    }
+
+    private static (TelegramGonderici Gonderici, Yakalayici Isleyici) Gonderici(HttpStatusCode durum, string govde)
+    {
+        var isleyici = new Yakalayici(durum, govde);
+        var http = new HttpClient(isleyici) { BaseAddress = new Uri("https://api.telegram.org/") };
+        var ayar = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Telegram:BotToken"] = "123456789:GIZLI-anahtar" })
+            .Build();
+        return (new TelegramGonderici(http, ayar), isleyici);
+    }
+
+    [Fact]
+    public async Task Gonderim_anahtarli_adrese_HTML_ve_onizlemesiz_gidiyor()
+    {
+        var (gonderici, isleyici) = Gonderici(HttpStatusCode.OK, "{\"ok\":true}");
+
+        await gonderici.GonderAsync("@proteinavcisi", "<b>x</b>", default);
+
+        // Anahtardaki iki nokta adresi şemalı okutmasın ("bot123456789:" şema değil).
+        Assert.Equal("https://api.telegram.org/bot123456789:GIZLI-anahtar/sendMessage", isleyici.Adres!.AbsoluteUri);
+        using var json = JsonDocument.Parse(isleyici.Govde!);
+        Assert.Equal("@proteinavcisi", json.RootElement.GetProperty("chat_id").GetString());
+        Assert.Equal("HTML", json.RootElement.GetProperty("parse_mode").GetString());
+        Assert.True(json.RootElement.GetProperty("link_preview_options").GetProperty("is_disabled").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Telegram_reddedince_hata_anahtari_tasimiyor()
+    {
+        var (gonderici, _) = Gonderici(HttpStatusCode.Forbidden,
+            "{\"ok\":false,\"error_code\":403,\"description\":\"Forbidden: bot is not a member of the channel chat\"}");
+
+        var hata = await Assert.ThrowsAsync<TelegramHatasi>(() => gonderici.GonderAsync("@kanal", "x", default));
+
+        Assert.Equal(403, hata.Durum);
+        Assert.Contains("not a member", hata.Message);
+        Assert.DoesNotContain("GIZLI", hata.Message);
+    }
+}
+
+/// <summary>Paylaşım kaydının sorgusu gerçek PostgreSQL'de (gruplama ve en düşük fiyat).</summary>
+public class TelegramVeritabaniTests(TelegramVeritabani vt) : IClassFixture<TelegramVeritabani>
+{
+    [VeritabaniFact]
+    public async Task Son_paylasilanlar_pencere_icindeki_en_dusuk_fiyati_veriyor()
+    {
+        await using var db = vt.Baglam();
+        var simdi = DateTimeOffset.UtcNow;
+        db.TelegramPaylasimlari.AddRange(
+            new TelegramPaylasimi { ProductId = 1, Fiyat = 120, PaylasildiAt = simdi.AddDays(-2) },
+            new TelegramPaylasimi { ProductId = 1, Fiyat = 100.5m, PaylasildiAt = simdi.AddDays(-1) },
+            new TelegramPaylasimi { ProductId = 2, Fiyat = 50, PaylasildiAt = simdi.AddDays(-10) }); // pencere dışında
+        await db.SaveChangesAsync();
+
+        var sonuc = await TelegramGunlukIndirim.SonPaylasilanlarAsync(db, simdi.AddDays(-7), default);
+
+        Assert.Equal(new Dictionary<int, decimal> { [1] = 100.5m }, sonuc);
+    }
+}
+
+public sealed class TelegramVeritabani : IAsyncLifetime
+{
+    public string? Baglanti { get; } = Turet(Environment.GetEnvironmentVariable("TEST_DB"));
+
+    private static string? Turet(string? testDb)
+    {
+        if (string.IsNullOrEmpty(testDb))
+            return null;
+        var builder = new NpgsqlConnectionStringBuilder(testDb);
+        builder.Database += "_telegram";
+        return builder.ConnectionString;
+    }
+
+    public AppDbContext Baglam() =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(Baglanti).Options);
+
+    public async Task InitializeAsync()
+    {
+        if (string.IsNullOrEmpty(Baglanti))
+        {
+            if (Environment.GetEnvironmentVariable("CI") == "true")
+                throw new InvalidOperationException("CI'da TEST_DB tanımlı değil; veritabanı testleri koşamaz.");
+            return;
+        }
+
+        var ad = new NpgsqlConnectionStringBuilder(Baglanti).Database ?? string.Empty;
+        if (!ad.Contains("test", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException($"TEST_DB '{ad}' veritabanını gösteriyor; adında 'test' geçmeli.");
+
+        await using var db = Baglam();
+        await db.Database.EnsureDeletedAsync();
+        await db.Database.MigrateAsync();
+    }
+
+    public async Task DisposeAsync()
+    {
+        if (string.IsNullOrEmpty(Baglanti))
+            return;
+        await using var db = Baglam();
+        await db.Database.EnsureDeletedAsync();
+    }
+}
