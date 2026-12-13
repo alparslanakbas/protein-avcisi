@@ -104,7 +104,10 @@ public class TelegramMesajiTests
         var mesaj = TelegramMesaji.Olustur(indirimler, new DateOnly(2026, 12, 13), "https://www.proteinavcisi.com.tr/");
 
         Assert.StartsWith("<b>Günün gerçek indirimleri</b> · 13 Aralık\n", mesaj);
-        Assert.Contains("1. <a href=\"https://www.proteinavcisi.com.tr/urun/3139?utm_source=telegram&amp;utm_medium=social&amp;utm_campaign=gunluk-indirim\">Grizzone Creatine &lt;Monohydrate&gt; &amp; Co</a>\n", mesaj);
+        Assert.Contains("1. <a href=\"https://www.proteinavcisi.com.tr/urun/3139?utm_source=telegram\">Grizzone Creatine &lt;Monohydrate&gt; &amp; Co</a>\n", mesaj);
+        // Telegram href içindeki &amp;'yi çözmüyor (13 Aralık'ta canlıda görüldü): bağlantılarda "&" olmamalı.
+        Assert.All(System.Text.RegularExpressions.Regex.Matches(mesaj, "href=\"([^\"]*)\"").Select(m => m.Groups[1].Value),
+            adres => Assert.DoesNotContain("&", adres));
         Assert.Contains("<b>552 TL</b> · olağan 1.039,20 TL · %47 düşük\n", mesaj);
         // Ad markayla başlıyorsa marka iki kez yazılmıyor; bayi satırında mağaza adı var.
         Assert.Contains(">ProteinOcean Whey 2 kg</a>\n", mesaj);

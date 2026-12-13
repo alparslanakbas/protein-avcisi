@@ -14,7 +14,10 @@ public static class TelegramMesaji
 
     // Kanaldan gelen ziyaret Cloudflare analitiğinde ayrı görünsün. /urun/{id} kanonik
     // adrese 301 veriyor ve sorgu dizesini koruyor (13 Aralık'ta ölçüldü).
-    private const string Utm = "utm_source=telegram&utm_medium=social&utm_campaign=gunluk-indirim";
+    // TEK parametre, "&" yok: Telegram href içindeki &amp;'yi ÇÖZMÜYOR. İlk mesajda (13 Aralık)
+    // bağlantılar "?utm_source=telegram&amp;utm_medium=…" olarak gitti (t.me/s sayfasının ham
+    // HTML'inde &amp;amp; görüldü); kaynak sağlam kaldı, diğer iki parametre bozuldu.
+    private const string Utm = "utm_source=telegram";
 
     /// <summary>
     /// Bugünkü fiyatın son 30 günde en fazla bu kadar günde görülmüş olması gerekiyor (tazelik).
