@@ -22,6 +22,7 @@ public class TelegramMesajiTests
             Seller: satici, CanonicalProductId: kanonik);
 
     private static readonly Dictionary<int, decimal> Bos = new();
+    private static readonly Dictionary<int, int> BosGun = new();
 
     [Fact]
     public void Bayat_stoksuz_ve_kopya_satirlar_girmiyor()
@@ -36,7 +37,31 @@ public class TelegramMesajiTests
             Indirim(6, "BCAA 400 g", 300, 450, stokta: null),                     // stok bilinmiyor: giriyor
         };
 
-        Assert.Equal(new[] { 3, 6 }, TelegramMesaji.Sec(adaylar, Bos, 5).Select(d => d.ProductId));
+        Assert.Equal(new[] { 3, 6 }, TelegramMesaji.Sec(adaylar, Bos, BosGun, 5).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Ayni_markada_ayni_fiyatli_tat_kopyasi_bir_kez_giriyor()
+    {
+        var adaylar = new[]
+        {
+            Indirim(1, "Protein Layer Beyaz Çikolata & Çilek", 1550, 2295, marka: "Multipower"),
+            Indirim(2, "Protein Layer Karamel & Yerfıstığı", 1550, 2295, marka: "Multipower"),
+            Indirim(3, "Protein Layer Karamel", 1550, 2295, marka: "Başka Marka"), // başka marka: giriyor
+        };
+
+        Assert.Equal(new[] { 1, 3 }, TelegramMesaji.Sec(adaylar, Bos, BosGun, 5).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Bugunku_fiyati_son_30_gunde_coktur_gorulen_girmiyor()
+    {
+        // 1: geçici zamdan sonra eski fiyata dönüş (ProteinOcean HIGH+, 13 Aralık); 2: üç gündür bu fiyatta;
+        // 3: sınırda (6 gün); 4: geçmiş sayısı yok (yeni ürün): giriyor.
+        var adaylar = new[] { Indirim(1, "HIGH+", 1499, 4399), Indirim(2, "Kreatin", 400, 600), Indirim(3, "BCAA", 300, 450), Indirim(4, "EAA", 500, 700) };
+        var gun = new Dictionary<int, int> { [1] = 22, [2] = 3, [3] = TelegramMesaji.EnFazlaGorulduguGun };
+
+        Assert.Equal(new[] { 2, 3, 4 }, TelegramMesaji.Sec(adaylar, Bos, gun, 5).Select(d => d.ProductId));
     }
 
     [Fact]
@@ -45,15 +70,26 @@ public class TelegramMesajiTests
         var adaylar = new[] { Indirim(1, "Whey", 1000, 1500), Indirim(2, "Kreatin", 390, 600), Indirim(3, "BCAA", 300, 450) };
         var paylasilan = new Dictionary<int, decimal> { [1] = 1000, [2] = 400 };
 
-        Assert.Equal(new[] { 2, 3 }, TelegramMesaji.Sec(adaylar, paylasilan, 5).Select(d => d.ProductId));
+        Assert.Equal(new[] { 2, 3 }, TelegramMesaji.Sec(adaylar, paylasilan, BosGun, 5).Select(d => d.ProductId));
     }
 
     [Fact]
     public void Adet_siniri_sitenin_sirasini_koruyor()
     {
-        var adaylar = Enumerable.Range(1, 8).Select(i => Indirim(i, $"Ürün {i}", 100, 200)).ToList();
+        var adaylar = Enumerable.Range(1, 8).Select(i => Indirim(i, $"Ürün {i}", 100 + i, 200)).ToList();
 
-        Assert.Equal(new[] { 1, 2, 3 }, TelegramMesaji.Sec(adaylar, Bos, 3).Select(d => d.ProductId));
+        Assert.Equal(new[] { 1, 2, 3 }, TelegramMesaji.Sec(adaylar, Bos, BosGun, 3).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Turkce_harfler_kodlanmiyor_yalniz_ozel_isaretler_kaciriliyor()
+    {
+        var mesaj = TelegramMesaji.Olustur(
+            new[] { Indirim(1, "Pirinç Patlağı & Çikolata", 79, 129, marka: "Clean Powders") },
+            new DateOnly(2026, 12, 13), "https://www.proteinavcisi.com.tr");
+
+        Assert.Contains(">Clean Powders Pirinç Patlağı &amp; Çikolata</a>", mesaj);
+        Assert.DoesNotContain("&#", mesaj);
     }
 
     [Fact]
@@ -153,6 +189,42 @@ public class TelegramVeritabaniTests(TelegramVeritabani vt) : IClassFixture<Tele
         var sonuc = await TelegramGunlukIndirim.SonPaylasilanlarAsync(db, simdi.AddDays(-7), default);
 
         Assert.Equal(new Dictionary<int, decimal> { [1] = 100.5m }, sonuc);
+    }
+
+    [VeritabaniFact]
+    public async Task Bugunku_fiyatin_goruldugu_gunler_gune_gore_sayiliyor()
+    {
+        await using var db = vt.Baglam();
+        var marka = new Brand { Name = "Telegram Deneme", BaseUrl = "https://telegram.example" };
+        var donen = new Product { Brand = marka, Name = "Zamdan dönen", Url = "https://telegram.example/a", LatestScrapedAt = DateTimeOffset.UtcNow };
+        var yeni = new Product { Brand = marka, Name = "Yeni düşen", Url = "https://telegram.example/b", LatestScrapedAt = DateTimeOffset.UtcNow };
+        db.Products.AddRange(donen, yeni);
+        var bugun = new DateTimeOffset(DateTimeOffset.UtcNow.UtcDateTime.Date.AddHours(12), TimeSpan.Zero);
+        for (var g = 0; g < 20; g++)
+        {
+            // Dönen: 20 günün 12'sinde 1.499, 8'inde 4.399; günde iki okuma (aynı gün bir kez sayılmalı).
+            var fiyat = g is >= 4 and < 12 ? 4399m : 1499m;
+            db.PriceHistories.Add(new PriceHistory { Product = donen, Price = fiyat, ScrapedAt = bugun.AddDays(-g) });
+            db.PriceHistories.Add(new PriceHistory { Product = donen, Price = fiyat, ScrapedAt = bugun.AddDays(-g).AddHours(-6) });
+            // Yeni: son 2 gün 400, öncesi 600.
+            db.PriceHistories.Add(new PriceHistory { Product = yeni, Price = g < 2 ? 400m : 600m, ScrapedAt = bugun.AddDays(-g) });
+        }
+        // Pencere dışında kalan eski ucuz okuma sayılmamalı.
+        db.PriceHistories.Add(new PriceHistory { Product = yeni, Price = 350m, ScrapedAt = bugun.AddDays(-40) });
+        await db.SaveChangesAsync();
+
+        static DealDto Aday(int id, decimal fiyat) => new(
+            ProductId: id, ProductName: "x", ProductUrl: "https://telegram.example", ImageUrl: null, Category: null,
+            Size: null, Flavor: null, ServingSizeGrams: null, ServingsPerPackage: null, Description: null,
+            NutritionJson: null, ProteinPerServingGrams: null, BrandName: "Telegram Deneme", CurrentPrice: fiyat,
+            ReferencePrice: fiyat * 2, DiscountPercent: 50, StoreOldPrice: null, StoreDiscountPercent: null,
+            ScrapedAt: DateTimeOffset.UtcNow, IsAtThirtyDayLow: true);
+
+        var gunler = await TelegramGunlukIndirim.BugunkuFiyatGunleriAsync(
+            db, new[] { Aday(donen.Id, 1499), Aday(yeni.Id, 400) }, bugun.AddDays(-30), default);
+
+        Assert.Equal(12, gunler[donen.Id]);
+        Assert.Equal(2, gunler[yeni.Id]);
     }
 }
 

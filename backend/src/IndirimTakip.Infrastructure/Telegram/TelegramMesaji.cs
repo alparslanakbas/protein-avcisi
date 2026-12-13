@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Net;
 using System.Text;
 using IndirimTakip.Infrastructure.Deals;
 
@@ -18,30 +17,54 @@ public static class TelegramMesaji
     private const string Utm = "utm_source=telegram&utm_medium=social&utm_campaign=gunluk-indirim";
 
     /// <summary>
+    /// Bugünkü fiyatın son 30 günde en fazla bu kadar günde görülmüş olması gerekiyor (tazelik).
+    /// </summary>
+    /// <remarks>
+    /// Sitenin "olağan fiyat"ı son 30 günde en az 7 günde görülen en yüksek fiyat; geçici bir zamda
+    /// (ya da mağazanın varsayılan paketini değiştirdiği günlerde) bu fiyat yükseliyor ve eski fiyata
+    /// dönüş "gerçek indirim" sayılıyor. 13 Aralık'ta ilk önizlemenin birinci satırı buydu: ProteinOcean
+    /// HIGH+ 29 Ekim-1 Aralık 1.499 TL, 1-10 Aralık 4.399 TL, sonra yine 1.499 TL → "%66 düşük".
+    /// Yönetmeliğin ölçütüyle (indirimden önceki 30 günün en düşüğü) indirim değil. Günlük kanal için
+    /// fiyatın YENİ olması isteniyor: bu hem o kalıbı eliyor, hem haftalardır süren indirimi "günün
+    /// indirimi" diye yeniden sunmuyor.
+    /// </remarks>
+    public const int EnFazlaGorulduguGun = 6;
+
+    /// <summary>
     /// Sitenin gerçek indirim sırasından (bülteninkiyle aynı sorgu) mesaja girecekler.
     /// </summary>
     /// <param name="sonPaylasilan">Tekrar penceresinde paylaşılan ürünler ve paylaşıldıkları en düşük fiyat.</param>
+    /// <param name="bugunkuFiyatGunu">Ürünün (satırın) bugünkü fiyatının ya da daha düşüğünün son 30 günde görüldüğü gün sayısı.</param>
     /// <remarks>
     /// <list type="bullet">
     /// <item>Bayat ya da stokta olmadığı bilinen ürün girmiyor: kanaldaki bağlantı alınamayan bir ürüne gitmesin.</item>
-    /// <item>Aynı ürün bir kez: bayi kopyası kanonik kimlikle, aynı adla iki satır (iki bayi) adla eleniyor.</item>
+    /// <item>Bugünkü fiyatı son 30 günde <see cref="EnFazlaGorulduguGun"/> günden fazla görülen girmiyor (bkz. o sabit).</item>
+    /// <item>Aynı ürün bir kez: bayi kopyası kanonik kimlikle, aynı adla iki satır (iki bayi) adla eleniyor.
+    /// Aynı markada aynı fiyat ve aynı olağan fiyat tat kopyası sayılıyor (Multipower Protein Layer'ın iki tadı
+    /// ilk önizlemede iki satır kaplıyordu).</item>
     /// <item>Pencere içinde aynı ya da daha düşük fiyata paylaşılmış ürün yeniden girmiyor; daha da ucuzladıysa giriyor.</item>
     /// </list>
     /// </remarks>
     public static IReadOnlyList<DealDto> Sec(
-        IEnumerable<DealDto> adaylar, IReadOnlyDictionary<int, decimal> sonPaylasilan, int adet)
+        IEnumerable<DealDto> adaylar, IReadOnlyDictionary<int, decimal> sonPaylasilan,
+        IReadOnlyDictionary<int, int> bugunkuFiyatGunu, int adet)
     {
         var secilen = new List<DealDto>();
         var gorulenKimlik = new HashSet<int>();
         var gorulenAd = new HashSet<string>(StringComparer.Ordinal);
+        var gorulenTat = new HashSet<string>(StringComparer.Ordinal);
         foreach (var d in adaylar)
         {
             if (d.IsStale || d.InStock == false || d.DiscountPercent <= 0)
                 continue;
+            if (bugunkuFiyatGunu.TryGetValue(d.ProductId, out var gun) && gun > EnFazlaGorulduguGun)
+                continue;
 
             var kimlik = Kimlik(d);
-            var ad = $"{d.BrandName.Trim()}|{d.ProductName.Trim()}".ToLower(Tr);
-            if (!gorulenKimlik.Add(kimlik) | !gorulenAd.Add(ad))
+            var marka = d.BrandName.Trim().ToLower(Tr);
+            var ad = $"{marka}|{d.ProductName.Trim().ToLower(Tr)}";
+            var tat = $"{marka}|{d.CurrentPrice}|{d.ReferencePrice}";
+            if (!gorulenKimlik.Add(kimlik) | !gorulenAd.Add(ad) | !gorulenTat.Add(tat))
                 continue;
             if (sonPaylasilan.TryGetValue(kimlik, out var eskiFiyat) && d.CurrentPrice >= eskiFiyat)
                 continue;
@@ -99,6 +122,9 @@ public static class TelegramMesaji
     internal static string Fiyat(decimal tl) =>
         (tl == decimal.Truncate(tl) ? tl.ToString("N0", Tr) : tl.ToString("N2", Tr)) + " TL";
 
-    // Telegram HTML'i yalnız &lt; &gt; &amp; &quot; ve sayısal varlıkları tanıyor; HtmlEncode bunları üretiyor.
-    private static string Kodla(string s) => WebUtility.HtmlEncode(s);
+    // Telegram HTML'inde kaçırılması gereken yalnız & < > ve öznitelikte ". WebUtility.HtmlEncode
+    // Latin-1 harflerini de sayısal varlığa çeviriyordu ("Pirinç" → "Pirin&#231;"): Telegram doğru
+    // gösteriyor ama metin şişiyor ve okunmuyordu.
+    private static string Kodla(string s) =>
+        s.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;");
 }

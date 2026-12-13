@@ -32,15 +32,16 @@ public sealed class TelegramGunlukIndirim(
         var adet = Math.Clamp(configuration.GetValue("Telegram:Adet", 5), 1, 10);
         var tekrarGun = Math.Clamp(configuration.GetValue("Telegram:TekrarGun", 7), 1, 60);
 
-        // Fazlası isteniyor: bayat, stoksuz, kopya ve yakında paylaşılmış satırlar elenince
-        // yine de istenen kadar kalsın.
+        // Fazlası isteniyor: bayat, stoksuz, kopya, yeni olmayan ve yakında paylaşılmış satırlar
+        // elenince yine de istenen kadar kalsın (tazelik süzgeci en büyük eleyici).
         var adaylar = await dealsQuery.GetDealsAsync(
             referenceWindowDays: 30, brands: null, categories: null, sellers: null, search: null,
             minPrice: null, maxPrice: null, onlyDiscounted: true, onlyStoreDiscounted: false,
-            sortBy: null, page: 1, pageSize: 40, cancellationToken);
+            sortBy: null, page: 1, pageSize: 100, cancellationToken);
         var sonPaylasilan = await SonPaylasilanlarAsync(db, simdi.AddDays(-tekrarGun), cancellationToken);
+        var bugunkuFiyatGunu = await BugunkuFiyatGunleriAsync(db, adaylar.Items, simdi.AddDays(-30), cancellationToken);
 
-        var secilen = TelegramMesaji.Sec(adaylar.Items, sonPaylasilan, adet);
+        var secilen = TelegramMesaji.Sec(adaylar.Items, sonPaylasilan, bugunkuFiyatGunu, adet);
         if (secilen.Count == 0)
             return null;
 
@@ -78,6 +79,33 @@ public sealed class TelegramGunlukIndirim(
     /// <summary>Kanala şimdiye kadar hiç paylaşım yapıldı mı (ilki elle, önizlemeden sonra yapılıyor).</summary>
     public Task<bool> IlkPaylasimYapildiMiAsync(CancellationToken cancellationToken) =>
         db.TelegramPaylasimlari.AnyAsync(cancellationToken);
+
+    /// <summary>
+    /// Her adayın (satırın) bugünkü fiyatının ya da daha düşüğünün sınırdan bu yana görüldüğü gün sayısı
+    /// (UTC günü). Tazelik süzgeci için: bkz. <see cref="TelegramMesaji.EnFazlaGorulduguGun"/>.
+    /// </summary>
+    /// <remarks>
+    /// Satırlar belleğe alınıp sayılıyor: 100 aday × günde ~4 okuma × 30 gün ≈ 12 bin satır; tarih
+    /// kesmesini SQL'e çevirmekle uğraşmaya değmez.
+    /// </remarks>
+    internal static async Task<Dictionary<int, int>> BugunkuFiyatGunleriAsync(
+        AppDbContext db, IReadOnlyList<DealDto> adaylar, DateTimeOffset sinir, CancellationToken cancellationToken)
+    {
+        var bugunku = new Dictionary<int, decimal>();
+        foreach (var d in adaylar)
+            bugunku.TryAdd(d.ProductId, d.CurrentPrice);
+        var kimlikler = bugunku.Keys.ToArray();
+
+        var okumalar = await db.PriceHistories.AsNoTracking()
+            .Where(h => kimlikler.Contains(h.ProductId) && h.ScrapedAt >= sinir)
+            .Select(h => new { h.ProductId, h.Price, h.ScrapedAt })
+            .ToListAsync(cancellationToken);
+
+        return okumalar
+            .Where(o => o.Price <= bugunku[o.ProductId])
+            .GroupBy(o => o.ProductId)
+            .ToDictionary(g => g.Key, g => g.Select(o => o.ScrapedAt.UtcDateTime.Date).Distinct().Count());
+    }
 
     /// <summary>Sınırdan bu yana paylaşılan ürünler ve paylaşıldıkları en düşük fiyat.</summary>
     internal static Task<Dictionary<int, decimal>> SonPaylasilanlarAsync(
