@@ -19,12 +19,14 @@ import { YonetimDuzenleyiciOdagi } from './duzenleyici-odagi';
 import { YonetimHataSebebi } from './hata-sebebi';
 import { YonetimOncelikliEksikler } from './oncelikli-eksikler';
 import { Sayfalama, gorunenSayfalar } from './sayfalama';
+import { URUN_FILTRE_KUTULARI, botKaynagi, kapaliFiltreler } from './urun-filtreleri';
 import { KaydedilenVeri, UrunVeriFormu, VeriTaslaklari, besinIstegi } from './veri-formu';
 import {
   Durum,
   ElleDuzenlemeYaniti,
   Kupon,
   OlayYaniti,
+  UrunFiltresi,
   YonetimHatasi,
   YonetimMarka,
   YonetimService,
@@ -34,7 +36,6 @@ import {
 type Sekme = 'durum' | 'olaylar' | 'kuponlar' | 'gorunurluk' | 'aboneler';
 type GorunurlukGorunumu = 'markalar' | 'urunler';
 type MarkaFiltresi = 'tumu' | 'gorunur' | 'gizli';
-type VeriFiltresi = 'eksikBesin' | 'kategorisiz' | 'elleGirilmeli' | 'elleGirilmis';
 
 interface BekleyenGorunurlukDegisikligi {
   tip: 'marka' | 'urun';
@@ -114,12 +115,10 @@ export class YonetimPage implements OnInit {
   readonly urunler = signal<YonetimUrun[]>([]);
   readonly urunlerYukleniyor = signal(false);
   readonly urunArama = signal('');
-  readonly yalnizGizliUrunler = signal(false);
-  readonly eksikBesinUrunler = signal(false);
-  readonly kategorisizUrunler = signal(false);
-  /** Hiçbir otomatik kaynağın artık dolduramayacağı satırlar: elle yazmaya değenler. */
-  readonly elleGirilmeliUrunler = signal(false);
-  readonly elleGirilmisUrunler = signal(false);
+  /** Liste kutucukları; adlar backend parametreleri, tanımları urun-filtreleri.ts'te. */
+  readonly urunFiltreleri = signal(kapaliFiltreler());
+  readonly urunFiltreKutulari = URUN_FILTRE_KUTULARI;
+  readonly botKaynagi = botKaynagi;
   /** Sayfalama sunucuda: filtreler binlerce satıra uyuyor. */
   readonly urunSayfa = signal(1);
   readonly urunToplam = signal(0);
@@ -558,12 +557,7 @@ export class YonetimPage implements OnInit {
   /** Yeni arama ya da filtre 1. sayfadan başlar; düzenleme sonrası tazeleme mevcut sayfayı verir. */
   urunAra(sayfa = 1): void {
     const query = this.urunArama().trim();
-    const filtreVar =
-      this.yalnizGizliUrunler() ||
-      this.eksikBesinUrunler() ||
-      this.kategorisizUrunler() ||
-      this.elleGirilmeliUrunler() ||
-      this.elleGirilmisUrunler();
+    const filtreVar = Object.values(this.urunFiltreleri()).some(Boolean);
     if (!query && !filtreVar) {
       this.urunler.set([]);
       this.urunToplam.set(0);
@@ -576,15 +570,7 @@ export class YonetimPage implements OnInit {
     this.urunAramaYapildi.set(true);
     this.gorunurlukMesaji.set(null);
     this.api
-      .urunler({
-        ara: query,
-        yalnizGizli: this.yalnizGizliUrunler(),
-        eksikBesin: this.eksikBesinUrunler(),
-        kategorisiz: this.kategorisizUrunler(),
-        elleGirilmeli: this.elleGirilmeliUrunler(),
-        elleGirilmis: this.elleGirilmisUrunler(),
-        sayfa,
-      })
+      .urunler({ ara: query, ...this.urunFiltreleri(), sayfa })
       .subscribe({
         next: (sonuc) => {
           const sonSayfa = Math.max(1, Math.ceil(sonuc.toplam / Math.max(1, sonuc.sayfaBoyutu)));
@@ -612,19 +598,8 @@ export class YonetimPage implements OnInit {
     this.urunAra(Math.min(Math.max(1, sayfa), this.urunToplamSayfa()));
   }
 
-  yalnizGizliDegisti(value: boolean): void {
-    this.yalnizGizliUrunler.set(value);
-    this.urunAra();
-  }
-
-  veriFiltresiDegisti(filtre: VeriFiltresi, deger: boolean): void {
-    const sinyaller = {
-      eksikBesin: this.eksikBesinUrunler,
-      kategorisiz: this.kategorisizUrunler,
-      elleGirilmeli: this.elleGirilmeliUrunler,
-      elleGirilmis: this.elleGirilmisUrunler,
-    };
-    sinyaller[filtre].set(deger);
+  veriFiltresiDegisti(filtre: UrunFiltresi, deger: boolean): void {
+    this.urunFiltreleri.update((filtreler) => ({ ...filtreler, [filtre]: deger }));
     this.urunAra();
   }
 

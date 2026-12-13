@@ -277,6 +277,8 @@ export interface YonetimUrun {
   /** Tablo, ör. {"Enerji":"119 kcal","Protein":"24.1 g"}; yoksa null. */
   nutritionJson: string | null;
   nutritionIsManual: boolean;
+  /** Besin botu doldurduysa okuduğu yer: "bot:etiket https://…"; yoksa null. */
+  nutritionSource?: string | null;
   servingSizeGrams: number | null;
   servingsPerPackage: number | null;
 }
@@ -306,6 +308,7 @@ export const URUN_FILTRELERI = [
   'kategorisiz',
   'elleGirilmeli',
   'elleGirilmis',
+  'botDoldurdu',
 ] as const;
 
 export type UrunFiltresi = (typeof URUN_FILTRELERI)[number];

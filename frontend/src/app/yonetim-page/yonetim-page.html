@@ -811,50 +811,16 @@
                     (ngModelChange)="urunArama.set($event)"
                   />
                 </label>
-                <label class="checkbox"
-                  ><input
-                    type="checkbox"
-                    name="yalnizGizli"
-                    [ngModel]="yalnizGizliUrunler()"
-                    (ngModelChange)="yalnizGizliDegisti($event)"
-                  />Yalnızca gizliler</label
-                >
-                <label class="checkbox"
-                  ><input
-                    type="checkbox"
-                    name="eksikBesin"
-                    [ngModel]="eksikBesinUrunler()"
-                    (ngModelChange)="veriFiltresiDegisti('eksikBesin', $event)"
-                  />Besin değeri eksik</label
-                >
-                <label class="checkbox"
-                  ><input
-                    type="checkbox"
-                    name="kategorisiz"
-                    [ngModel]="kategorisizUrunler()"
-                    (ngModelChange)="veriFiltresiDegisti('kategorisiz', $event)"
-                  />Kategorisiz</label
-                >
-                <label
-                  class="checkbox"
-                  title="Besin değeri yok ve hiçbir otomatik kaynak artık dolduramaz: normal tarama doldurmadı, detay tamamlama da bu satıra gelmeyecek ya da bakıp bulamadı. Bunları yalnızca bir kişi doldurabilir."
-                  ><input
-                    type="checkbox"
-                    name="elleGirilmeli"
-                    [ngModel]="elleGirilmeliUrunler()"
-                    (ngModelChange)="veriFiltresiDegisti('elleGirilmeli', $event)"
-                  />Elle girilmeli</label
-                >
-                <label
-                  class="checkbox"
-                  title="Kategorisi ya da besin değeri buradan girilmiş ürünler; 'bu üründe tablo yok' denenler de burada."
-                  ><input
-                    type="checkbox"
-                    name="elleGirilmis"
-                    [ngModel]="elleGirilmisUrunler()"
-                    (ngModelChange)="veriFiltresiDegisti('elleGirilmis', $event)"
-                  />Elle girilmiş</label
-                >
+                @for (kutu of urunFiltreKutulari; track kutu.ad) {
+                  <label class="checkbox" [attr.title]="kutu.aciklama ?? null"
+                    ><input
+                      type="checkbox"
+                      [name]="kutu.ad"
+                      [ngModel]="urunFiltreleri()[kutu.ad]"
+                      (ngModelChange)="veriFiltresiDegisti(kutu.ad, $event)"
+                    />{{ kutu.etiket }}</label
+                  >
+                }
                 <button type="submit">Ara</button>
               </form>
 
@@ -923,6 +889,16 @@
                                   : 'Eksik'
                               }}</span
                             >
+                            @if (!urun.nutritionIsManual && botKaynagi(urun.nutritionSource); as bot) {
+                              <a
+                                class="manual-tag"
+                                [attr.href]="bot.adres"
+                                [attr.title]="bot.adres"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                >bot: {{ bot.tur }}</a
+                              >
+                            }
                           </td>
                           <td data-label="Durum">
                             <span class="row-status" [class.is-hidden]="!urun.isActive"

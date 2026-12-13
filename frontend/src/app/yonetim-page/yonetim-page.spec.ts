@@ -559,6 +559,19 @@ describe('YonetimPage görünürlük güvenliği', () => {
     expect(sayfa.urunAramaYapildi()).toBe(true);
   });
 
+  // Besin botunun yazdıkları gözle kontrol için; arka uçta parametre adı aynı.
+  it('bot doldurdu listesini aramasız ister, kutu kapanınca liste boşalır', () => {
+    sayfa.veriFiltresiDegisti('botDoldurdu', true);
+    expect(api.urunler).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ara: '', botDoldurdu: true, eksikBesin: false, yalnizGizli: false, sayfa: 1 }),
+    );
+    expect(sayfa.urunAramaYapildi()).toBe(true);
+
+    sayfa.veriFiltresiDegisti('botDoldurdu', false);
+    expect(sayfa.urunAramaYapildi()).toBe(false);
+    expect(sayfa.urunler()).toEqual([]);
+  });
+
   it('bakılan sayfa boşaldıysa son sayfaya döner', () => {
     api.urunler.mockImplementation((...args: unknown[]) => {
       const istenen = ((args[0] as { sayfa?: number }).sayfa) ?? 1;

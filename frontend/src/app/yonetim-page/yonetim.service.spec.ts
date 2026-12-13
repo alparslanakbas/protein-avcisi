@@ -48,6 +48,12 @@ describe('YonetimService görünürlük uçları', () => {
     istek.flush({ urunler: [], toplam: 0, sayfa: 3, sayfaBoyutu: 50 });
   });
 
+  it('bot doldurdu filtresini backend parametre adıyla gönderir', () => {
+    servis.urunler({ botDoldurdu: true }).subscribe();
+    const istek = http.expectOne('/yonetim/api/urunler?botDoldurdu=true');
+    istek.flush({ urunler: [], toplam: 0, sayfa: 1, sayfaBoyutu: 50 });
+  });
+
   it('kategori ve besin değerini ürünün alt yollarına yazar', () => {
     servis.kategoriAyarla(21, null).subscribe();
     const kategori = http.expectOne('/yonetim/api/urunler/21/kategori');
