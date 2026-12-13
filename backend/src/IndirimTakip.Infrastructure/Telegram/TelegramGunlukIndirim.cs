@@ -32,12 +32,13 @@ public sealed class TelegramGunlukIndirim(
         var adet = Math.Clamp(configuration.GetValue("Telegram:Adet", 5), 1, 10);
         var tekrarGun = Math.Clamp(configuration.GetValue("Telegram:TekrarGun", 7), 1, 60);
 
-        // Fazlası isteniyor: bayat, stoksuz, kopya, yeni olmayan ve yakında paylaşılmış satırlar
-        // elenince yine de istenen kadar kalsın (tazelik süzgeci en büyük eleyici).
+        // BÜTÜN gerçek indirimler (13 Aralık'ta 474): tazelik süzgeci en büyük eleyici ve yeni bir düşüş
+        // sitenin sırasında 100'ün altında kalabiliyor. İlk paylaşımdan sonra ilk 100'de yeni düşüş
+        // kalmamıştı. Sıra yine sitenin sırası (en büyük düşüş önce).
         var adaylar = await dealsQuery.GetDealsAsync(
             referenceWindowDays: 30, brands: null, categories: null, sellers: null, search: null,
             minPrice: null, maxPrice: null, onlyDiscounted: true, onlyStoreDiscounted: false,
-            sortBy: null, page: 1, pageSize: 100, cancellationToken);
+            sortBy: null, page: 1, pageSize: 1000, cancellationToken);
         var sonPaylasilan = await SonPaylasilanlarAsync(db, simdi.AddDays(-tekrarGun), cancellationToken);
         var bugunkuFiyatGunu = await BugunkuFiyatGunleriAsync(db, adaylar.Items, simdi.AddDays(-30), cancellationToken);
 
@@ -85,8 +86,8 @@ public sealed class TelegramGunlukIndirim(
     /// (UTC günü). Tazelik süzgeci için: bkz. <see cref="TelegramMesaji.EnFazlaGorulduguGun"/>.
     /// </summary>
     /// <remarks>
-    /// Satırlar belleğe alınıp sayılıyor: 100 aday × günde ~4 okuma × 30 gün ≈ 12 bin satır; tarih
-    /// kesmesini SQL'e çevirmekle uğraşmaya değmez.
+    /// Satırlar belleğe alınıp sayılıyor: ~500 aday × günde ~4 okuma × 30 gün ≈ 60 bin küçük satır, günde
+    /// bir kez; tarih kesmesini SQL'e çevirmekle uğraşmaya değmez.
     /// </remarks>
     internal static async Task<Dictionary<int, int>> BugunkuFiyatGunleriAsync(
         AppDbContext db, IReadOnlyList<DealDto> adaylar, DateTimeOffset sinir, CancellationToken cancellationToken)
