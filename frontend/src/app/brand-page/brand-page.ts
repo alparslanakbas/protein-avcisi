@@ -22,7 +22,7 @@ import { productPath, shouldHandleInApp } from '../core/product-link';
 import { DealsService } from '../core/deals.service';
 import { displayName } from '../core/display-name';
 import { PageMetaService, upsertJsonLdScript } from '../core/page-meta.service';
-import { adrestenSayfa, sayfaliBaslik, sayfaPenceresi } from '../core/pagination-window';
+import { adrestenSayfa, sayfaBasinaDon, sayfaliBaslik, sayfaPenceresi } from '../core/pagination-window';
 import { PricePoint } from '../core/price-history.model';
 import { PriceHistoryService } from '../core/price-history.service';
 import { showNotFound } from '../core/not-found-navigation';
@@ -595,9 +595,9 @@ export class BrandPage implements OnInit {
     };
   }
 
-  /** Sayfalama bağlantısına tıklanınca listenin başına dön (gezinmeyi routerLink yapıyor). */
+  /** Sayfalama bağlantısına tıklanınca sayfanın başına dön; gezinmeyi routerLink yapıyor (neden anlık: sayfaBasinaDon). */
   protected sayfayaKaydir(): void {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    sayfaBasinaDon();
   }
 
   private setMeta(brand: string): void {

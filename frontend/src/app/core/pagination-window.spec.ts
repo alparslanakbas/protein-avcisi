@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { clampTitle } from './meta-description';
-import { adrestenSayfa, sayfaliBaslik, sayfaPenceresi } from './pagination-window';
+import { adrestenSayfa, sayfaBasinaDon, sayfaliBaslik, sayfaPenceresi } from './pagination-window';
 
 // Bu testlerin varlık sebebi bir SEO ölçümü: sayfalama yalnızca tıklama
 // olayıyla çalıştığı için sunucudan gelen HTML'de hiç bağlantı yoktu ve
@@ -98,5 +98,18 @@ describe('sayfaliBaslik', () => {
     const kisa = 'Kreatin Fiyatları 2026 | Protein Avcısı';
     const kirpilmis = clampTitle(sayfaliBaslik(kisa, 2));
     expect(kirpilmis).toBe('Kreatin Fiyatları 2026 – Sayfa 2 | Protein Avcısı');
+  });
+});
+
+// Telefonda 2. sayfa altta açılıyordu (14 Aralık bildirimi): animasyonlu
+// kaydırma, yükleme anında kısalan listeyle yarışıyordu. Anlık kalmalı.
+describe('sayfaBasinaDon', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('animasyonsuz, en üste kaydırır', () => {
+    const kaydir = vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    sayfaBasinaDon();
+    expect(kaydir).toHaveBeenCalledTimes(1);
+    expect(kaydir).toHaveBeenCalledWith(0, 0);
   });
 });

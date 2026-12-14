@@ -15,7 +15,7 @@ import { productPath, shouldHandleInApp } from '../core/product-link';
 import { DealsService } from '../core/deals.service';
 import { displayName } from '../core/display-name';
 import { PageMetaService, upsertJsonLdScript } from '../core/page-meta.service';
-import { adrestenSayfa, sayfaliBaslik, sayfaPenceresi } from '../core/pagination-window';
+import { adrestenSayfa, sayfaBasinaDon, sayfaliBaslik, sayfaPenceresi } from '../core/pagination-window';
 import { PriceHistoryService } from '../core/price-history.service';
 import { formatRelativeTime } from '../core/relative-time';
 import { ProductModal } from '../product-modal/product-modal';
@@ -318,14 +318,15 @@ export class CategoryPage implements OnInit {
   }
 
   /**
-   * Sayfalama bağlantısına tıklanınca listenin başına dön.
+   * Sayfalama bağlantısına tıklanınca sayfanın başına dön (neden anlık:
+   * sayfaBasinaDon).
    *
    * Gezinmenin kendisini `routerLink` yapıyor (bkz. şablon) — burada
    * yalnızca kaydırma var. Sayfa değişimi adres üzerinden aktığı için
    * bu metot olmasa da liste doğru yüklenir.
    */
   protected sayfayaKaydir(): void {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    sayfaBasinaDon();
   }
 
   // Görünür SSS + aynı içerikten üretilen FAQPage structured data.

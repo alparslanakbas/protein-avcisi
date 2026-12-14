@@ -23,7 +23,7 @@ import { displayName } from '../core/display-name';
 import { FavoritesService } from '../core/favorites.service';
 import { HomepageStats } from '../core/homepage-stats.model';
 import { PageMetaService, upsertJsonLdScript } from '../core/page-meta.service';
-import { sayfaliBaslik, sayfaPenceresi } from '../core/pagination-window';
+import { sayfaBasinaDon, sayfaliBaslik, sayfaPenceresi } from '../core/pagination-window';
 import { PricePoint } from '../core/price-history.model';
 import { PriceHistoryService } from '../core/price-history.service';
 import { PwaInstallService } from '../core/pwa-install.service';
@@ -807,10 +807,10 @@ export class DealsList implements OnInit {
   /**
    * Sayfalama artık `<a href>` ile yapılıyor (şablona bak): gezinmeyi
    * routerLink, durum güncellemesini de adresi dinleyen abonelik yapıyor.
-   * Burada yalnızca listenin başına dönülüyor.
+   * Burada yalnızca sayfanın başına dönülüyor (neden anlık: sayfaBasinaDon).
    */
   protected sayfayaKaydir(): void {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    sayfaBasinaDon();
   }
 
   /**

@@ -100,3 +100,22 @@ export function adrestenSayfa(ham: string | null): number {
   const deger = Number(ham);
   return Number.isFinite(deger) && deger >= 1 ? Math.floor(deger) : 1;
 }
+
+/**
+ * Sayfalama bağlantısına basılınca sayfanın başına ANINDA döner.
+ *
+ * <b>NEDEN ANİMASYONSUZ.</b> Eskiden `behavior: 'smooth'` idi. Bir ziyaretçi
+ * telefonda 2. sayfanın en üstten değil, kaldığı yerden (altta) açıldığını
+ * bildirdi (14 Aralık). Ölçüm (Chrome, telefon öykünmesi): dokunuştan ~30 ms
+ * sonra liste yükleme durumuna geçiyor, ana sayfa 12.252 px'ten 7.381 px'e
+ * kısalıyor ve tarayıcı kaydırma konumunu yeni boya kırpıyor. Chrome
+ * animasyonu yine de sona götürdü; şikâyet Chrome'da yeniden üretilemedi.
+ * Bu kırpmada animasyonu kesen bir motorda sayfa altta kalır (Safari ve
+ * Firefox denenemedi). Anlık kaydırma tıklama anında, liste değişmeden
+ * bitiyor; kesilecek animasyon kalmıyor. Aynı ölçümde konum dokunuşta 0 oldu
+ * ve yükleme boyunca 0'da kaldı. Kökte `scroll-behavior: smooth` yok, iki
+ * argümanlı çağrı bu yüzden anlık.
+ */
+export function sayfaBasinaDon(): void {
+  window.scrollTo(0, 0);
+}
