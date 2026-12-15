@@ -45,7 +45,7 @@ public static class BackgroundJobNames
     public const string TaramaTuru = "tarama-turu";
     public const string PuanTazeleme = "puan-tazeleme";
 
-    // Aralıkla değil sabit saatte (21:00 UTC); deploy'un yarıda kestiği ya da
+    // Aralıkla değil sabit saatte (02:00 UTC); deploy'un yarıda kestiği ya da
     // kaçırılan gün açılışta telafi ediliyor (PersistedSchedule.RunDailyAsync).
     public const string GunlukTarama = "gunluk-tarama";
 

@@ -11,13 +11,12 @@ namespace IndirimTakip.Infrastructure.Scraping;
 
 /// <summary>
 /// <see cref="IBrandScraper.DailyOnly"/> işaretli kaynakları günde bir kez,
-/// gece yarısı (Türkiye saati) tarar.
+/// 05:00'te (Türkiye saati) tarar.
 ///
 /// Neden ayrı bir servis: genel tarama turu 6 saatte bir çalışıyor ve
 /// başlangıcı uygulamanın açıldığı ana bağlı, yani belirli bir saate
-/// denk getirilemiyor. Günlük kaynaklar için sabit bir saat gerekiyordu —
-/// gün değişiminde taramak, bir günün fiyatını o güne ait tek bir ölçümle
-/// temsil etmeyi kolaylaştırıyor.
+/// denk getirilemiyor. Günlük kaynaklar için sabit bir saat gerekiyordu:
+/// her güne o güne ait tek bir ölçüm düşüyor.
 ///
 /// Bu ayrımın sebebi maliyet: bu kaynaklarda ürün listesi tarayıcıda
 /// çizildiği için ürün başına ayrı istek atmak gerekiyor. 900+ ürünü 6
@@ -33,10 +32,17 @@ public class DailyScrapingBackgroundService(
     IConfiguration configuration,
     ILogger<DailyScrapingBackgroundService> logger) : BackgroundService
 {
-    // Türkiye saati UTC+3, dolayısıyla 00:00 TSİ = 21:00 UTC. Sabit ofset
+    // Türkiye saati UTC+3, dolayısıyla 05:00 TSİ = 02:00 UTC. Sabit ofset
     // kullanılıyor çünkü Türkiye 2016'dan beri yaz saati uygulamıyor —
     // kalıcı olarak UTC+3.
-    private const int RunAtUtcHour = 21;
+    //
+    // NEDEN 05:00 (16 Aralık'a kadar 00:00'dı): protein7 ev tünelinden
+    // okunuyor ve ~40 dakikalık tur, ev bağlantısının en çok kullanıldığı
+    // gece yarısı saatlerinde hattın yükleme kapasitesini dolduruyordu.
+    // 05:00'te hat boş; tur, 07:00 UTC'deki Telegram paylaşımından çok önce
+    // bitiyor. Saat değişince ilk gece bir kez 5 saat arayla iki tur oluyor:
+    // ertesi güne atlamak 29 saatlik boşlukla sağlık eşiğini (26 sa) aşardı.
+    private const int RunAtUtcHour = 2;
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
         configuration.GetValue("Scraping:Enabled", true)
