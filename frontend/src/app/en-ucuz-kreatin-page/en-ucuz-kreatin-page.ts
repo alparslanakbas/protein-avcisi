@@ -45,7 +45,7 @@ const SORULAR: FaqItem[] = [
     question: 'Yeşil etiketler ne anlama geliyor?',
     answer:
       'İkisi de bizim fiyat geçmişimize dayanıyor, mağazanın üstü çizili fiyatına değil. "Gerçek indirim", bugünkü ' +
-      'fiyatın son 30 günde en az 7 farklı günde görülen fiyatın altında olduğunu gösteriyor. "… beri en düşük" ise ' +
+      'fiyatın, düşüşten önceki 30 günde en az 7 farklı günde görülen en düşük fiyatın da altında olduğunu gösteriyor. "… beri en düşük" ise ' +
       'fiyatı takip etmeye başladığımız günden beri gördüğümüz en düşük fiyat.',
   },
 ];

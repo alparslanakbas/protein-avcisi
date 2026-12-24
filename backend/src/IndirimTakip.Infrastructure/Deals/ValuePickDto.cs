@@ -10,7 +10,7 @@ public sealed record ValuePickDto(
     string? Seller,
     decimal CurrentPrice,
     decimal PricePerKg,
-    // Son 30 günün en yüksek fiyatı; indirim bunun üzerinden hesaplanıyor.
+    // Olağan fiyat (bkz. PriceSummaryRefresher); indirim bunun üzerinden hesaplanıyor.
     decimal ReferencePrice,
     // Bizim fiyat geçmişimize dayanan indirim (DealDto ile aynı hesap); yoksa 0.
     decimal DiscountPercent,

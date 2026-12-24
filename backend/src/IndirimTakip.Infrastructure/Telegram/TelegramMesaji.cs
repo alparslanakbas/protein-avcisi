@@ -23,13 +23,10 @@ public static class TelegramMesaji
     /// Bugünkü fiyatın son 30 günde en fazla bu kadar günde görülmüş olması gerekiyor (tazelik).
     /// </summary>
     /// <remarks>
-    /// Sitenin "olağan fiyat"ı son 30 günde en az 7 günde görülen en yüksek fiyat; geçici bir zamda
-    /// (ya da mağazanın varsayılan paketini değiştirdiği günlerde) bu fiyat yükseliyor ve eski fiyata
-    /// dönüş "gerçek indirim" sayılıyor. 13 Aralık'ta ilk önizlemenin birinci satırı buydu: ProteinOcean
-    /// HIGH+ 29 Ekim-1 Aralık 1.499 TL, 1-10 Aralık 4.399 TL, sonra yine 1.499 TL → "%66 düşük".
-    /// Yönetmeliğin ölçütüyle (indirimden önceki 30 günün en düşüğü) indirim değil. Günlük kanal için
-    /// fiyatın YENİ olması isteniyor: bu hem o kalıbı eliyor, hem haftalardır süren indirimi "günün
-    /// indirimi" diye yeniden sunmuyor.
+    /// Günlük kanal için fiyatın YENİ olması isteniyor: haftalardır süren indirim "günün indirimi" diye
+    /// yeniden sunulmasın. 13 Aralık'ta zamdan eski fiyatına dönen ürünleri (ProteinOcean HIGH+, "%66
+    /// düşük") elemek için de konmuştu; onu 24 Aralık'tan beri olağan fiyat kuralının kendisi eliyor
+    /// (bkz. PriceSummaryRefresher).
     /// </remarks>
     public const int EnFazlaGorulduguGun = 6;
 
@@ -89,7 +86,7 @@ public static class TelegramMesaji
         var site = siteAdresi.TrimEnd('/');
         var metin = new StringBuilder();
         metin.Append("<b>Günün gerçek indirimleri</b> · ").Append(gun.ToString("d MMMM", Tr)).Append('\n');
-        metin.Append("Fiyat geçmişine göre gerçekten düşenler: bugünkü fiyat, son 30 günün olağan fiyatının altında.\n");
+        metin.Append("Fiyat geçmişine göre gerçekten düşenler: bugünkü fiyat, düşüşten önceki olağan fiyatının altında.\n");
 
         for (var i = 0; i < indirimler.Count; i++)
         {
@@ -122,7 +119,7 @@ public static class TelegramMesaji
         var site = siteAdresi.TrimEnd('/');
         var metin = new StringBuilder();
         metin.Append("*Günün gerçek indirimleri* · ").Append(gun.ToString("d MMMM", Tr)).Append('\n');
-        metin.Append("Fiyat geçmişine göre gerçekten düşenler: bugünkü fiyat, son 30 günün olağan fiyatının altında.\n");
+        metin.Append("Fiyat geçmişine göre gerçekten düşenler: bugünkü fiyat, düşüşten önceki olağan fiyatının altında.\n");
 
         for (var i = 0; i < indirimler.Count; i++)
         {

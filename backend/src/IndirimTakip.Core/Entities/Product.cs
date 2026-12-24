@@ -196,7 +196,7 @@ public class Product
     /// <summary>En son fiyat noktasının zamanı. Bayat ürün süzgeci bunu kullanıyor.</summary>
     public DateTimeOffset? LatestScrapedAt { get; set; }
 
-    /// <summary>Son 30 günün EN YÜKSEK fiyatı — "doğrulanmış indirim" bunun üzerinden hesaplanıyor.</summary>
+    /// <summary>Olağan fiyat: bugünkü fiyat başlamadan önceki 30 günde en az 7 gün görülen en düşük fiyat — "gerçek indirim" bunun üzerinden (bkz. PriceSummaryRefresher).</summary>
     public decimal? ReferencePrice30 { get; set; }
 
     /// <summary>Son 30 günün EN DÜŞÜK fiyatı — "30 günün en düşüğü" rozeti.</summary>

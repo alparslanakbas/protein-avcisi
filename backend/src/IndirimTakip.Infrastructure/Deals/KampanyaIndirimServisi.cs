@@ -49,9 +49,9 @@ public sealed record KampanyaOzeti(
 /// önceki 30 günün en düşük fiyatı (1 Mart 2022'den beri).
 /// </summary>
 /// <remarks>
-/// <b>Sitenin "gerçek indirim" etiketinden farklı ve daha katı.</b> Etiket fiyatı olağan fiyatla (30 günde en az 7
-/// günde görülen en yüksek) karşılaştırıyor, yönetmelik indirimden önceki 30 günün EN DÜŞÜĞÜYLE. 7 Ekim'de aynı 720
-/// üründen etiket 127'sini, bu ölçüt 32'sini indirimde buldu. Sezon sayfası ve rapor yazısı
+/// <b>Sitenin "gerçek indirim" etiketinden biraz daha katı.</b> İkisi de indirimden önceki 30 günün en düşüğüne bakıyor
+/// (24 Aralık'tan beri; önceden etiket 30 günün en YÜKSEĞİYLE karşılaştırıyordu ve 7 Ekim'de aynı 720 üründen 127'sini,
+/// bu ölçüt 32'sini indirimde buldu). Etiket o fiyatın 7 farklı günde görülmüş olmasını istiyor, burada iki gün yeterli. Sezon sayfası ve rapor yazısı
 /// (rehber/takviye-indirimleri-gercek-mi) bu ölçütü kullanıyor; ikisi aynı sayıyı göstersin diye tek yer burası.
 ///
 /// <b>Kurallar, ölçülerek konuldu (7 Ekim):</b>

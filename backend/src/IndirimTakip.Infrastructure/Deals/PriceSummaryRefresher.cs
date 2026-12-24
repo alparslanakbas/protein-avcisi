@@ -25,7 +25,7 @@ namespace IndirimTakip.Infrastructure.Deals;
 /// parametresi 30'dan farklı gelirse sorgu eski canlı hesaba düşüyor — o
 /// yol bilinçli olarak duruyor.
 ///
-/// <b>REFERANS FİYAT = OLAĞAN FİYAT (3 Ekim).</b> Pencerede EN AZ
+/// <b>REFERANS FİYAT = OLAĞAN FİYAT (3 Ekim; 24 Aralık'ta daraltıldı).</b> Pencerede EN AZ
 /// <see cref="OlaganGunSayisi"/> FARKLI GÜN görülmüş en yüksek fiyat; güncel
 /// fiyat ondan yüksekse (zam) ya da böyle bir fiyat yoksa (yeni ürün) güncel
 /// fiyat, yani indirim 0. Önceden düz en yüksekti ve tek taramalık bir sıçrama
@@ -43,6 +43,18 @@ namespace IndirimTakip.Infrastructure.Deals;
 /// göstermeye devam etti. Artık hepsi bu alanı okuyor, alan henüz yoksa
 /// (yeni ürün) canlı hesaba düşüyor.
 ///
+/// <b>ZAMDAN DÖNÜŞ İNDİRİM DEĞİL (24 Aralık).</b> 3 Ekim kuralı "bir haftalık
+/// fiyatların en YÜKSEĞİ"ydi; bir haftadan uzun süren zam bu yüzden olağan
+/// fiyat oluyor, ürün eski fiyatına dönünce "gerçek indirim" görünüyordu.
+/// Vitrinin en üstteki ikisi buydu: ProteinOcean HIGH+ 66 gün 1.499 ₺, 8 gün
+/// 4.399 ₺, sonra yine 1.499 ₺ → "%66"; Hardline'da 221 ürün aynı kalıptan
+/// etiketliydi. Artık olağan fiyat, bugünkü fiyat başlamadan ÖNCEKİ 30 günde
+/// en az <see cref="OlaganGunSayisi"/> farklı gün görülen fiyatların en
+/// DÜŞÜĞÜ. Eski kural üst sınır olarak duruyor, yani değişiklik yalnızca
+/// daraltıyor: 694 etiketin 352'si kaldı, etiketsiz hiçbir ürün etiket
+/// kazanmadı. Ilımlı seçenek (önceki 60 günün ortancası) elendi, 166 Hardline
+/// etiketini bırakıyordu. Zam 23 günden uzun sürerse yeni fiyat olağan sayılıyor.
+///
 /// <b>TAZELİK.</b> Referans fiyat 30 günlük KAYAN pencereden hesaplanıyor,
 /// yani yeni tarama olmasa bile eski bir nokta pencereden çıkınca değişir.
 /// Bu yüzden her taramadan sonra (6 saatte bir) yeniden hesaplanıyor.
@@ -58,8 +70,9 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
     public const int WindowDays = 30;
 
     /// <summary>
-    /// Bir fiyatın "olağan" sayılması için pencerede görülmesi gereken en az
-    /// farklı gün (UTC). Kullanıcı kararı: bir hafta.
+    /// Bir fiyatın "olağan" sayılması için görülmesi gereken en az farklı gün
+    /// (UTC); pencerede de, indirimden önceki 30 günde de. Kullanıcı kararı:
+    /// bir hafta.
     /// </summary>
     public const int OlaganGunSayisi = 7;
 
@@ -86,7 +99,12 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
         // `bolum` : son BoslukEsigiSaat'ten uzun aradan sonraki ilk tarama (ara yoksa NULL)
         // `pencere` : son 30 günün (ara varsa aradan sonrasının) en yüksek/en düşük fiyatı
         // `gunluk` : her fiyatın aynı aralıkta görüldüğü farklı gün sayısı
-        // `olagan` : en az OlaganGunSayisi gün görülmüş fiyatların en yükseği
+        // `olagan` : en az OlaganGunSayisi gün görülmüş fiyatların en yükseği (üst sınır)
+        // `dusus`  : olağan fiyatın altındaki ürünlerde, bugünkünden FARKLI fiyatın son görüldüğü tarama;
+        //            yani bugünkü fiyat başlamadan önceki son an. Yalnız etiket adayları için hesaplanıyor.
+        // `onceki` : o andan geriye WindowDays günde en az OlaganGunSayisi gün görülen fiyatların en düşüğü.
+        //            Aralık bugünden 60 güne kadar geri gidebiliyor. Penceredeki aradan önceki noktalar
+        //            sayılmıyor (`bolum`); daha eski bir araya bakılmıyor, o yalnızca etiketi eksiltebilir.
         // `tum`    : bütün geçmişin en düşük fiyatı ve ilk taraması (takip dibi rozeti, bkz. TakipDibi).
         //            Tablonun tamamını okuyor: canlıda 915 bin satır 0,18 sn (7 Ekim).
         //
@@ -134,6 +152,29 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 WHERE g.gun >= @olaganGun
                 GROUP BY g."ProductId"
             ),
+            dusus AS (
+                SELECT son."ProductId", MAX(ph."ScrapedAt") AS son_farkli
+                FROM son
+                JOIN olagan ON olagan."ProductId" = son."ProductId" AND olagan.fiyat > son."Price"
+                JOIN "PriceHistories" ph ON ph."ProductId" = son."ProductId" AND ph."Price" <> son."Price"
+                WHERE ph."ScrapedAt" >= @pencereBaslangici
+                GROUP BY son."ProductId"
+            ),
+            onceki AS (
+                SELECT o."ProductId", MIN(o."Price") AS fiyat
+                FROM (
+                    SELECT ph."ProductId", ph."Price"
+                    FROM dusus d
+                    JOIN bolum b ON b."ProductId" = d."ProductId"
+                    JOIN "PriceHistories" ph ON ph."ProductId" = d."ProductId"
+                    -- GREATEST NULL'u atlıyor: pencerede ara yoksa alt sınır tam WindowDays gün.
+                    WHERE ph."ScrapedAt" <= d.son_farkli
+                      AND ph."ScrapedAt" >= GREATEST(d.son_farkli - @pencere, b.baslangic)
+                    GROUP BY ph."ProductId", ph."Price"
+                    HAVING COUNT(DISTINCT (ph."ScrapedAt" AT TIME ZONE 'UTC')::date) >= @olaganGun
+                ) o
+                GROUP BY o."ProductId"
+            ),
             tum AS (
                 SELECT ph."ProductId", MIN(ph."Price") AS en_dusuk, MIN(ph."ScrapedAt") AS ilk
                 FROM "PriceHistories" ph
@@ -142,9 +183,9 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
             yeni AS (
                 SELECT son."ProductId", son."Price", son."StoreOldPrice", son."ScrapedAt",
                        pencere.en_dusuk,
-                       -- GREATEST NULL'u atlıyor: olağan fiyat yoksa güncel fiyat.
+                       -- LEAST ve GREATEST NULL'u atlıyor: aday değilse `onceki` yok, olağan fiyat yoksa güncel fiyat.
                        CASE WHEN pencere."ProductId" IS NULL THEN NULL
-                            ELSE GREATEST(olagan.fiyat, son."Price") END AS referans,
+                            ELSE GREATEST(LEAST(olagan.fiyat, onceki.fiyat), son."Price") END AS referans,
                        -- Pencerede ara varsa ürün aradan sonra yeniden başlamış: başlangıç aradan sonraki ilk
                        -- tarama, en düşük de aradan sonrasınınki (pencereninki).
                        COALESCE(bolum.baslangic, tum.ilk) AS takip_baslangici,
@@ -152,6 +193,7 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 FROM son
                 LEFT JOIN pencere ON pencere."ProductId" = son."ProductId"
                 LEFT JOIN olagan ON olagan."ProductId" = son."ProductId"
+                LEFT JOIN onceki ON onceki."ProductId" = son."ProductId"
                 LEFT JOIN bolum ON bolum."ProductId" = son."ProductId"
                 LEFT JOIN tum ON tum."ProductId" = son."ProductId"
             )
@@ -184,6 +226,7 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
             sql,
             [
                 new Npgsql.NpgsqlParameter("pencereBaslangici", pencereBaslangici),
+                new Npgsql.NpgsqlParameter("pencere", TimeSpan.FromDays(WindowDays)),
                 new Npgsql.NpgsqlParameter("olaganGun", OlaganGunSayisi),
                 new Npgsql.NpgsqlParameter("boslukEsigi", TimeSpan.FromHours(BoslukEsigiSaat)),
                 new Npgsql.NpgsqlParameter("simdi", simdi),

@@ -187,10 +187,29 @@ public sealed class UrunListesiVeritabani : IAsyncLifetime
         Urun(bayatMagaza, "Bayat Mağaza Elektrolit A", "elektrolit", "provitamin.com.tr", 400m);
         Urun(bayatMagaza, "Bayat Mağaza Elektrolit B", "elektrolit", "provitamin.com.tr", 450m);
 
+        // Zamdan dönüş (24 Aralık): olağan fiyat, bugünkü fiyat başlamadan önceki 30 günde en az bir hafta görülen en
+        // DÜŞÜK fiyat. Uzun geçmişliler 950'yle başlıyor ki "… beri en düşük" rozeti almasınlar (rozetin kendi testi var).
+        var zam = new Brand { Name = "Zam Markası", BaseUrl = "https://zam.example" };
+        db.Brands.Add(zam);
+        static decimal[] Gunler(params (int Gun, decimal Fiyat)[] donemler) =>
+            [.. donemler.SelectMany(d => Enumerable.Repeat(d.Fiyat, d.Gun))];
+        // ProteinOcean HIGH+: sekiz günlük zamdan eski fiyatına döndü. Eski kural %66 diyordu.
+        Urun(zam, "Zam Tam Dönüş", "protein-bar", null, Gunler((12, 1499m), (8, 4399m), (2, 1499m)));
+        // ProteinOcean Whey Isolate: zamdan önceki fiyatının altına indi. Eski kural %75 diyordu, gerçekte %13.
+        Urun(zam, "Zam Yarım Dönüş", "protein-bar", null, Gunler((8, 2299m), (10, 7999m), (2, 1999m)));
+        // Zamdan önceki fiyat bugünden 30 günden eski; yine de sayılmalı (önceki 30 gün indirim gününden geriye).
+        Urun(zam, "Zam Eski Fiyata Dönüş", "protein-bar", null, Gunler((1, 950m), (20, 1000m), (20, 1500m), (12, 1000m)));
+        // Zam 25 gün sürdü: önceki 30 günde eski fiyat bir haftadan az, yeni fiyat olağan.
+        Urun(zam, "Zam Kalıcı Olmuş", "protein-bar", null, Gunler((1, 950m), (20, 1000m), (25, 1500m), (10, 1000m)));
+        // Boşluk kuralı burada da geçerli: aradan önceki 500 TL sayılmamalı.
+        var zamAradanSonra = Urun(zam, "Zam Aradan Sonra", "protein-bar", null, Gunler((8, 500m), (10, 900m), (2, 800m)));
+        foreach (var f in zamAradanSonra.PriceHistories.Where(f => f.Price == 500m))
+            f.ScrapedAt = f.ScrapedAt.AddDays(-5);
+
         GorunenUrun = sira;
         // whey'ler, D3, Olimp'ler, magnezyum, kısa aralı düşüş; kampanyadan gerçek ve tek gün hatalı (olağan fiyat 1000);
-        // dip markasının dördü
-        IndirimliUrun = 8 + 1 + 8 + 1 + 1 + 2 + 4;
+        // dip markasının dördü; zam markasından yarım dönüş, kalıcı olmuş ve aradan sonra
+        IndirimliUrun = 8 + 1 + 8 + 1 + 1 + 2 + 4 + 3;
 
         // GÖRÜNMEMESİ gerekenler.
         var bayat = Urun(hardline, "Bayat Ürün", "protein-tozu", null, 999m);
@@ -348,6 +367,25 @@ public class UrunListesiVeritabaniTests(UrunListesiVeritabani veri) : IClassFixt
         Assert.Equal(3526m, donen.ReferencePrice);
         var kisaAra = Assert.Single(sonuc.Items, d => d.ProductName == "Kısa Aralı Düşüş");
         Assert.Equal(1000m, kisaAra.ReferencePrice);
+    }
+
+    // Zamdan dönen ürün indirimli görünmemeli (24 Aralık). Eski kural bir haftadan uzun süren zammı olağan fiyat
+    // sayıyordu: vitrinin en üstteki iki "gerçek indirimi" zam öncesi fiyatına dönmüş ürünlerdi.
+    [VeritabaniFact]
+    public async Task Zamdan_donen_urunun_olagan_fiyati_zamdan_onceki_fiyati()
+    {
+        await using var db = veri.Baglam();
+
+        var urunler = (await Getir(Servis(db), null, null, "zam", false, 1, 100)).Items
+            .Where(d => d.BrandName == "Zam Markası")
+            .ToDictionary(d => d.ProductName, d => (d.ReferencePrice, d.DiscountPercent));
+
+        Assert.Equal(5, urunler.Count);
+        Assert.Equal((1499m, 0m), urunler["Zam Tam Dönüş"]);
+        Assert.Equal((2299m, 13.0m), urunler["Zam Yarım Dönüş"]);
+        Assert.Equal((1000m, 0m), urunler["Zam Eski Fiyata Dönüş"]);
+        Assert.Equal((1500m, 33.3m), urunler["Zam Kalıcı Olmuş"]);
+        Assert.Equal((900m, 11.1m), urunler["Zam Aradan Sonra"]);
     }
 
     // Favoriler son fiyatı ürün başına ayrı sorguyla değil, tek toplu sorguyla alıyor (6 Ekim; projeksiyondaki
