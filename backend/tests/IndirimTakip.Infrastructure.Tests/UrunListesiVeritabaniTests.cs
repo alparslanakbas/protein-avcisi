@@ -187,8 +187,9 @@ public sealed class UrunListesiVeritabani : IAsyncLifetime
         Urun(bayatMagaza, "Bayat Mağaza Elektrolit A", "elektrolit", "provitamin.com.tr", 400m);
         Urun(bayatMagaza, "Bayat Mağaza Elektrolit B", "elektrolit", "provitamin.com.tr", 450m);
 
-        // Zamdan dönüş (24 Aralık): olağan fiyat, bugünkü fiyat başlamadan önceki 30 günde en az bir hafta görülen en
-        // DÜŞÜK fiyat. Uzun geçmişliler 950'yle başlıyor ki "… beri en düşük" rozeti almasınlar (rozetin kendi testi var).
+        // Zam yapıp geri çekmek (24-25 Aralık): bugünkü fiyat başlamadan önceki 30 günün bir haftasında ya da 90 günün
+        // üçte birinde bu fiyata ya da daha ucuza satılan ürün indirimli değil. Uzun geçmişliler daha ucuz bir günle
+        // başlıyor ki "… beri en düşük" rozeti almasınlar (rozetin kendi testi var).
         var zam = new Brand { Name = "Zam Markası", BaseUrl = "https://zam.example" };
         db.Brands.Add(zam);
         static decimal[] Gunler(params (int Gun, decimal Fiyat)[] donemler) =>
@@ -199,17 +200,37 @@ public sealed class UrunListesiVeritabani : IAsyncLifetime
         Urun(zam, "Zam Yarım Dönüş", "protein-bar", null, Gunler((8, 2299m), (10, 7999m), (2, 1999m)));
         // Zamdan önceki fiyat bugünden 30 günden eski; yine de sayılmalı (önceki 30 gün indirim gününden geriye).
         Urun(zam, "Zam Eski Fiyata Dönüş", "protein-bar", null, Gunler((1, 950m), (20, 1000m), (20, 1500m), (12, 1000m)));
-        // Zam 25 gün sürdü: önceki 30 günde eski fiyat bir haftadan az, yeni fiyat olağan.
-        Urun(zam, "Zam Kalıcı Olmuş", "protein-bar", null, Gunler((1, 950m), (20, 1000m), (25, 1500m), (10, 1000m)));
-        // Boşluk kuralı burada da geçerli: aradan önceki 500 TL sayılmamalı.
+        // Zam 25 gün sürdü, önceki 30 günde eski fiyat bir haftadan az. 24 Aralık kuralı %33 diyordu.
+        Urun(zam, "Zam Bir Aya Yakın", "protein-bar", null, Gunler((1, 950m), (20, 1000m), (25, 1500m), (10, 1000m)));
+        // Zam iki ayı geçti: artık olağan fiyat o, eski fiyata dönüş gerçek indirim.
+        Urun(zam, "Zam Kalıcı Olmuş", "protein-bar", null, Gunler((1, 950m), (20, 1000m), (65, 1500m), (10, 1000m)));
+        // Kullanıcının örneği: 3.800'e satılan ürün 5.000'e çıkıp 4.000'e iniyor; zam beş gün de sürse bir ay da.
+        Urun(zam, "Zam Beş Gün Sonra Kısmi", "protein-bar", null, Gunler((40, 3800m), (5, 5000m), (2, 4000m)));
+        Urun(zam, "Zam Bir Ay Sonra Kısmi", "protein-bar", null, Gunler((40, 3800m), (35, 5000m), (2, 4000m)));
+        // Aynısı ama bu kez gerçekten ucuzladı: yüzde zamlı fiyattan değil, zamdan önceki fiyattan.
+        Urun(zam, "Zam Bir Ay Sonra Ucuz", "protein-bar", null, Gunler((1, 3500m), (40, 3800m), (35, 5000m), (2, 3610m)));
+        // Nois: iki gün 439, 29 gün 307,30, sonra yine 219,50. 24 Aralık kuralı %29 diyordu.
+        Urun(zam, "Zam Kademeli", "protein-bar", null,
+            Gunler((1, 189.50m), (40, 219.50m), (2, 439m), (29, 307.30m), (2, 219.50m)));
+        // Myprotein: fiyat birkaç günde bir değişiyor, hiçbir ucuz fiyat yedi günü doldurmuyor. Kural %13 diyordu.
+        Urun(zam, "Zam Oynak Fiyat", "protein-bar", null,
+            Gunler((3, 14.99m), (2, 19.99m), (6, 15.99m), (2, 18.99m), (21, 23.99m), (1, 20.99m)));
+        // Sygenix: iki ay önceki 27 günlük kampanya bugünkü gerçek indirimi silmemeli (90 günün üçte birinden az).
+        Urun(zam, "Zam Değil Eski Kampanya", "protein-bar", null,
+            Gunler((35, 2290m), (27, 1603m), (50, 2290m), (1, 1832m)));
+        // İndirim sürerken fiyat biraz arttı (439 → 466). İndirimin kendi günleri etiketi silmemeli.
+        Urun(zam, "Zam Değil Süren İndirim", "protein-bar", null, Gunler((40, 549m), (8, 439m), (1, 466m)));
+        // Yarı fiyatına kampanya bitti, fiyat yükseldi ama eski yerine varmadı: bugün ucuzlamış sayılmaz.
+        Urun(zam, "Zam Kampanyadan Kısmi Dönüş", "protein-bar", null, Gunler((40, 1000m), (10, 500m), (1, 800m)));
+        // Listeden beş gün kaybolup zamlı dönen ürün: aradan önceki 500 TL unutulmamalı.
         var zamAradanSonra = Urun(zam, "Zam Aradan Sonra", "protein-bar", null, Gunler((8, 500m), (10, 900m), (2, 800m)));
         foreach (var f in zamAradanSonra.PriceHistories.Where(f => f.Price == 500m))
             f.ScrapedAt = f.ScrapedAt.AddDays(-5);
 
         GorunenUrun = sira;
         // whey'ler, D3, Olimp'ler, magnezyum, kısa aralı düşüş; kampanyadan gerçek ve tek gün hatalı (olağan fiyat 1000);
-        // dip markasının dördü; zam markasından yarım dönüş, kalıcı olmuş ve aradan sonra
-        IndirimliUrun = 8 + 1 + 8 + 1 + 1 + 2 + 4 + 3;
+        // dip markasının dördü; zam markasından yarım dönüş, kalıcı olmuş, bir ay sonra ucuz, eski kampanya, süren indirim
+        IndirimliUrun = 8 + 1 + 8 + 1 + 1 + 2 + 4 + 5;
 
         // GÖRÜNMEMESİ gerekenler.
         var bayat = Urun(hardline, "Bayat Ürün", "protein-tozu", null, 999m);
@@ -369,8 +390,8 @@ public class UrunListesiVeritabaniTests(UrunListesiVeritabani veri) : IClassFixt
         Assert.Equal(1000m, kisaAra.ReferencePrice);
     }
 
-    // Zamdan dönen ürün indirimli görünmemeli (24 Aralık). Eski kural bir haftadan uzun süren zammı olağan fiyat
-    // sayıyordu: vitrinin en üstteki iki "gerçek indirimi" zam öncesi fiyatına dönmüş ürünlerdi.
+    // Zam yapıp geri çeken ürün indirimli görünmemeli (24-25 Aralık), zam birkaç gün de sürse bir ay da; gerçekten
+    // ucuzladıysa yüzde zamdan önceki fiyattan hesaplanmalı. İki aydan uzun zam ve eski bir kampanya etiketi silmemeli.
     [VeritabaniFact]
     public async Task Zamdan_donen_urunun_olagan_fiyati_zamdan_onceki_fiyati()
     {
@@ -380,12 +401,21 @@ public class UrunListesiVeritabaniTests(UrunListesiVeritabani veri) : IClassFixt
             .Where(d => d.BrandName == "Zam Markası")
             .ToDictionary(d => d.ProductName, d => (d.ReferencePrice, d.DiscountPercent));
 
-        Assert.Equal(5, urunler.Count);
+        Assert.Equal(14, urunler.Count);
         Assert.Equal((1499m, 0m), urunler["Zam Tam Dönüş"]);
         Assert.Equal((2299m, 13.0m), urunler["Zam Yarım Dönüş"]);
         Assert.Equal((1000m, 0m), urunler["Zam Eski Fiyata Dönüş"]);
+        Assert.Equal((1000m, 0m), urunler["Zam Bir Aya Yakın"]);
         Assert.Equal((1500m, 33.3m), urunler["Zam Kalıcı Olmuş"]);
-        Assert.Equal((900m, 11.1m), urunler["Zam Aradan Sonra"]);
+        Assert.Equal((4000m, 0m), urunler["Zam Beş Gün Sonra Kısmi"]);
+        Assert.Equal((4000m, 0m), urunler["Zam Bir Ay Sonra Kısmi"]);
+        Assert.Equal((3800m, 5.0m), urunler["Zam Bir Ay Sonra Ucuz"]);
+        Assert.Equal((219.50m, 0m), urunler["Zam Kademeli"]);
+        Assert.Equal((20.99m, 0m), urunler["Zam Oynak Fiyat"]);
+        Assert.Equal((2290m, 20.0m), urunler["Zam Değil Eski Kampanya"]);
+        Assert.Equal((549m, 15.1m), urunler["Zam Değil Süren İndirim"]);
+        Assert.Equal((800m, 0m), urunler["Zam Kampanyadan Kısmi Dönüş"]);
+        Assert.Equal((800m, 0m), urunler["Zam Aradan Sonra"]);
     }
 
     // Favoriler son fiyatı ürün başına ayrı sorguyla değil, tek toplu sorguyla alıyor (6 Ekim; projeksiyondaki
@@ -613,6 +643,69 @@ public class UrunListesiVeritabaniTests(UrunListesiVeritabani veri) : IClassFixt
         Assert.False(await kontrol.ProductWatches.IgnoreQueryFilters().AnyAsync(w => w.SubscriberId == trol.Id));
         Assert.False(await kontrol.ProductFavorites.IgnoreQueryFilters().AnyAsync(f => f.SubscriberId == trol.Id));
         Assert.True(await kontrol.ProductWatches.IgnoreQueryFilters().AnyAsync(w => w.SubscriberId == gercek.Id));
+    }
+
+    // "Haber Ver" postası, fiyat kişinin gördüğünün altına inince gitmeli (25 Aralık). Eskiden yalnız son iki fiyata
+    // bakıyordu: zam yapılıp bir kısmı geri alınınca, ürünü daha ucuzken takibe alana da "fiyatı düştü" gidiyordu.
+    [VeritabaniFact]
+    public async Task Haber_ver_postasi_fiyat_takibe_alinan_gunkunun_altina_inince_gidiyor()
+    {
+        await using var db = veri.Baglam();
+        var simdi = DateTimeOffset.UtcNow;
+        PriceHistory Nokta(decimal fiyat, int gunOnce) => new() { Price = fiyat, ScrapedAt = simdi.AddDays(-gunOnce) };
+        var urun = new Product
+        {
+            Brand = await db.Brands.FirstAsync(b => b.IsActive), Name = "Takipteki Whey", Url = "https://kaynak.example/takip",
+            PriceHistories = { Nokta(3126m, 6), Nokta(3898m, 4), Nokta(3586m, 2) },
+        };
+        ProductWatch Takip(string eposta, int gunOnce) => new()
+        {
+            Product = urun, CreatedAt = simdi.AddDays(-gunOnce),
+            Subscriber = new Subscriber
+            {
+                Email = eposta, Token = Guid.NewGuid().ToString("N"), IsConfirmed = true, SubscribedAt = simdi,
+            },
+        };
+        var zamdanOnce = Takip("takip-once@ornek.test", 5); // 3.126'yken istedi
+        var zamliyken = Takip("takip-zamli@ornek.test", 3); // 3.898'ken istedi
+        db.ProductWatches.AddRange(zamdanOnce, zamliyken);
+        await db.SaveChangesAsync();
+        try
+        {
+            var posta = new KaydedenEposta();
+            var bildirici = new ProductWatchNotifier(db, posta, new ConfigurationBuilder().Build(), new ProductImageOptions());
+
+            await bildirici.CheckAndNotifyAsync([urun.Id]);
+            Assert.Equal("takip-zamli@ornek.test", Assert.Single(posta.Gonderilen).Kime);
+            Assert.Null(zamdanOnce.NotifiedAt);
+            Assert.NotNull(zamliyken.NotifiedAt);
+
+            urun.PriceHistories.Add(Nokta(2999m, 0));
+            await db.SaveChangesAsync();
+            await bildirici.CheckAndNotifyAsync([urun.Id]);
+            Assert.Equal(2, posta.Gonderilen.Count);
+            Assert.Equal("takip-once@ornek.test", posta.Gonderilen[1].Kime);
+            // Üstü çizili fiyat kişinin gördüğü fiyat, zamlı olan değil.
+            Assert.Contains("3.126,00", posta.Gonderilen[1].Govde);
+            Assert.DoesNotContain("3.586,00", posta.Gonderilen[1].Govde);
+        }
+        finally
+        {
+            db.Products.Remove(urun);
+            db.Subscribers.RemoveRange(zamdanOnce.Subscriber!, zamliyken.Subscriber!);
+            await db.SaveChangesAsync();
+        }
+    }
+
+    private sealed class KaydedenEposta : IEmailSender
+    {
+        public List<(string Kime, string Govde)> Gonderilen { get; } = [];
+
+        public Task SendAsync(string toEmail, string subject, string htmlBody, CancellationToken cancellationToken = default)
+        {
+            Gonderilen.Add((toEmail, htmlBody));
+            return Task.CompletedTask;
+        }
     }
 
     private static SubscriberService AboneServisi(AppDbContext db) =>

@@ -214,7 +214,7 @@ public class DigestService(AppDbContext db, DealsQueryService dealsQuery, IEmail
             """;
 
         return EmailTemplate.Document(
-            "Son 30 günlük fiyat geçmişinde öne çıkan 6 gerçek indirimi keşfet.",
+            "Kendi fiyat geçmişimize göre öne çıkan 6 gerçek indirimi keşfet.",
             content);
     }
 }

@@ -43,17 +43,23 @@ namespace IndirimTakip.Infrastructure.Deals;
 /// göstermeye devam etti. Artık hepsi bu alanı okuyor, alan henüz yoksa
 /// (yeni ürün) canlı hesaba düşüyor.
 ///
-/// <b>ZAMDAN DÖNÜŞ İNDİRİM DEĞİL (24 Aralık).</b> 3 Ekim kuralı "bir haftalık
-/// fiyatların en YÜKSEĞİ"ydi; bir haftadan uzun süren zam bu yüzden olağan
-/// fiyat oluyor, ürün eski fiyatına dönünce "gerçek indirim" görünüyordu.
-/// Vitrinin en üstteki ikisi buydu: ProteinOcean HIGH+ 66 gün 1.499 ₺, 8 gün
-/// 4.399 ₺, sonra yine 1.499 ₺ → "%66"; Hardline'da 221 ürün aynı kalıptan
-/// etiketliydi. Artık olağan fiyat, bugünkü fiyat başlamadan ÖNCEKİ 30 günde
-/// en az <see cref="OlaganGunSayisi"/> farklı gün görülen fiyatların en
-/// DÜŞÜĞÜ. Eski kural üst sınır olarak duruyor, yani değişiklik yalnızca
-/// daraltıyor: 694 etiketin 352'si kaldı, etiketsiz hiçbir ürün etiket
-/// kazanmadı. Ilımlı seçenek (önceki 60 günün ortancası) elendi, 166 Hardline
-/// etiketini bırakıyordu. Zam 23 günden uzun sürerse yeni fiyat olağan sayılıyor.
+/// <b>ZAM YAPIP GERİ ÇEKMEK İNDİRİM DEĞİL (24-25 Aralık).</b> 3 Ekim kuralı "bir haftalık fiyatların en
+/// YÜKSEĞİ"ydi: ürün fiyatı yükseltip bir süre bekleyince zamlı fiyat olağan sayılıyor, eski fiyatına (ya da
+/// onun biraz üstüne) dönünce "gerçek indirim" görünüyordu. Artık bugünkü fiyat, başlamadan ÖNCE ürünün
+/// satıldığı fiyatların da altında olmalı. Ürün şu iki durumda indirimli SAYILMIYOR:
+///  - önceki 30 günün en az <see cref="OlaganGunSayisi"/> gününde bugünkü fiyata ya da daha ucuza satıldıysa
+///    (ProteinOcean HIGH+: 1.499, 8 gün 4.399, yine 1.499 ₺ → "%66"). Yedi gün aynı fiyatta aranmıyor:
+///    Myprotein fiyatı birkaç günde bir değiştirdiği için öyle kaçıyordu;
+///  - önceki <see cref="UzunPencereGun"/> günün en az üçte birinde bu fiyata ya da daha ucuza satıldıysa.
+///    Bir aylık zam 30 güne sığmıyor: Nois'te 58 ürün böyleydi (biri: 40 gün 219,50, 31 gün zamlı, yine
+///    219,50 ₺, etiketi "%29"). Yani zam ancak iki ay sürerse yeni olağan fiyat oluyor.
+/// "Önce", indirim başlamadan önce demek; indirim sürerken yapılan küçük artış (<see cref="AyniIndirimPayi"/>) yeni
+/// fiyat sayılmıyor. Yoksa indirimin kendi günleri etiketi silerdi: Hardline ARG 66 gün 549, kampanyada bir 439 bir 466 ₺.
+/// Olağan fiyat iki ölçütün düşüğü: 3.800'den 5.000'e çıkıp 3.600'e inen ürün %28 değil %5 gösteriyor.
+/// 3 Ekim kuralı üst sınır olarak duruyor, yani değişiklik yalnızca daraltıyor.
+/// Ölçüldü (sekiz gün, 31 Ekim - 24 Aralık): 24 Aralık'ta 596 → 253 etiket, Efsane Cuma'da 697 → 564; incelenen
+/// elenenlerin hepsi zam-indirim kalıbında. Üçte bir yerine dörtte bir olsaydı eski bir 27 günlük kampanya yüzünden
+/// Sygenix'in gerçek yılbaşı indirimi silinirdi; yarısı olsaydı 49 günlük zam (Kingsize) geçerdi.
 ///
 /// <b>TAZELİK.</b> Referans fiyat 30 günlük KAYAN pencereden hesaplanıyor,
 /// yani yeni tarama olmasa bile eski bir nokta pencereden çıkınca değişir.
@@ -75,6 +81,21 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
     /// bir hafta.
     /// </summary>
     public const int OlaganGunSayisi = 7;
+
+    /// <summary>
+    /// İndirimden önceki uzun dönem: bunun en az <c>1 / UzunPencerePayi</c>'sinde bugünkü fiyata ya da daha
+    /// ucuza satılmış ürün indirimli sayılmıyor (bir haftadan kısa süren hariç).
+    /// </summary>
+    public const int UzunPencereGun = 90;
+
+    /// <inheritdoc cref="UzunPencereGun"/>
+    public const int UzunPencerePayi = 3;
+
+    /// <summary>
+    /// Bugünkünden ucuz ama bugünkünün en az bu katı olan günler aynı indirimin parçası. Daha ucuzu (yarı fiyatına
+    /// kampanyadan kısmen dönüş) ayrı bir fiyat; o günler bugünküne karşı sayılıyor.
+    /// </summary>
+    public const decimal AyniIndirimPayi = 0.9m;
 
     /// <summary>
     /// Fiyat geçmişinde bundan uzun bir ara varsa ürün o aralıktan sonra "yeniden başlamış" sayılır:
@@ -100,11 +121,14 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
         // `pencere` : son 30 günün (ara varsa aradan sonrasının) en yüksek/en düşük fiyatı
         // `gunluk` : her fiyatın aynı aralıkta görüldüğü farklı gün sayısı
         // `olagan` : en az OlaganGunSayisi gün görülmüş fiyatların en yükseği (üst sınır)
-        // `dusus`  : olağan fiyatın altındaki ürünlerde, bugünkünden FARKLI fiyatın son görüldüğü tarama;
-        //            yani bugünkü fiyat başlamadan önceki son an. Yalnız etiket adayları için hesaplanıyor.
-        // `onceki` : o andan geriye WindowDays günde en az OlaganGunSayisi gün görülen fiyatların en düşüğü.
-        //            Aralık bugünden 60 güne kadar geri gidebiliyor. Penceredeki aradan önceki noktalar
-        //            sayılmıyor (`bolum`); daha eski bir araya bakılmıyor, o yalnızca etiketi eksiltebilir.
+        // `dusus`  : olağan fiyatın altındaki ürünlerde bugünkü indirim başlamadan önceki an: fiyatın bugünkünden
+        //            yüksek (ya da AyniIndirimPayi'ndan ucuz) olduğu son tarama. Yalnızca etikete aday ürünler.
+        // `onceki_gunler` : o andan geriye UzunPencereGun günün her gününde görülen en düşük fiyat
+        // `onceki` : iki ölçütün düşüğü. WindowDays günün en ucuz OlaganGunSayisi'ncı günü ve bütün günlerin en
+        //            ucuz üçte birinin son günü; ikisi de "bu fiyata ya da altına en az şu kadar gün satıldı"nın
+        //            sınırı. Aradan önceki noktalar da sayılıyor, çünkü yalnızca etiketi eksiltebilirler: birkaç
+        //            gün listeden kaybolup zamlı dönen ürünün eski ucuz fiyatı unutulmamalı (25 Aralık,
+        //            WheyProof UK'de 45 etiket). Üst sınır (`olagan`) ise yalnız aradan sonrasından geliyor.
         // `tum`    : bütün geçmişin en düşük fiyatı ve ilk taraması (takip dibi rozeti, bkz. TakipDibi).
         //            Tablonun tamamını okuyor: canlıda 915 bin satır 0,18 sn (7 Ekim).
         //
@@ -156,24 +180,28 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 SELECT son."ProductId", MAX(ph."ScrapedAt") AS son_farkli
                 FROM son
                 JOIN olagan ON olagan."ProductId" = son."ProductId" AND olagan.fiyat > son."Price"
-                JOIN "PriceHistories" ph ON ph."ProductId" = son."ProductId" AND ph."Price" <> son."Price"
+                JOIN "PriceHistories" ph ON ph."ProductId" = son."ProductId"
+                 AND (ph."Price" > son."Price" OR ph."Price" < son."Price" * @ayniIndirim)
                 WHERE ph."ScrapedAt" >= @pencereBaslangici
                 GROUP BY son."ProductId"
             ),
+            onceki_gunler AS (
+                SELECT ph."ProductId", MIN(ph."Price") AS fiyat,
+                       BOOL_OR(ph."ScrapedAt" >= d.son_farkli - @pencere) AS yakin
+                FROM dusus d
+                JOIN "PriceHistories" ph ON ph."ProductId" = d."ProductId"
+                WHERE ph."ScrapedAt" <= d.son_farkli
+                  AND ph."ScrapedAt" >= d.son_farkli - @uzunPencere
+                GROUP BY ph."ProductId", (ph."ScrapedAt" AT TIME ZONE 'UTC')::date
+            ),
             onceki AS (
-                SELECT o."ProductId", MIN(o."Price") AS fiyat
-                FROM (
-                    SELECT ph."ProductId", ph."Price"
-                    FROM dusus d
-                    JOIN bolum b ON b."ProductId" = d."ProductId"
-                    JOIN "PriceHistories" ph ON ph."ProductId" = d."ProductId"
-                    -- GREATEST NULL'u atlıyor: pencerede ara yoksa alt sınır tam WindowDays gün.
-                    WHERE ph."ScrapedAt" <= d.son_farkli
-                      AND ph."ScrapedAt" >= GREATEST(d.son_farkli - @pencere, b.baslangic)
-                    GROUP BY ph."ProductId", ph."Price"
-                    HAVING COUNT(DISTINCT (ph."ScrapedAt" AT TIME ZONE 'UTC')::date) >= @olaganGun
-                ) o
-                GROUP BY o."ProductId"
+                -- Dizide o kadar gün yoksa sonuç NULL, LEAST onu atlıyor.
+                SELECT g."ProductId",
+                       LEAST((ARRAY_AGG(g.fiyat ORDER BY g.fiyat) FILTER (WHERE g.yakin))[@olaganGun],
+                             (ARRAY_AGG(g.fiyat ORDER BY g.fiyat))
+                                 [GREATEST(@olaganGun, CEIL(COUNT(*)::numeric / @uzunPay)::int)]) AS fiyat
+                FROM onceki_gunler g
+                GROUP BY g."ProductId"
             ),
             tum AS (
                 SELECT ph."ProductId", MIN(ph."Price") AS en_dusuk, MIN(ph."ScrapedAt") AS ilk
@@ -228,6 +256,9 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 new Npgsql.NpgsqlParameter("pencereBaslangici", pencereBaslangici),
                 new Npgsql.NpgsqlParameter("pencere", TimeSpan.FromDays(WindowDays)),
                 new Npgsql.NpgsqlParameter("olaganGun", OlaganGunSayisi),
+                new Npgsql.NpgsqlParameter("uzunPencere", TimeSpan.FromDays(UzunPencereGun)),
+                new Npgsql.NpgsqlParameter("uzunPay", UzunPencerePayi),
+                new Npgsql.NpgsqlParameter("ayniIndirim", AyniIndirimPayi),
                 new Npgsql.NpgsqlParameter("boslukEsigi", TimeSpan.FromHours(BoslukEsigiSaat)),
                 new Npgsql.NpgsqlParameter("simdi", simdi),
             ],

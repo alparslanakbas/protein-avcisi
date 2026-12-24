@@ -54,11 +54,11 @@ function priceParagraph(deal: Deal, discountEventCount?: number): string {
         : `${name}, şu anda ${price(deal.currentPrice)} ile son 30 günde ölçtüğümüz en düşük seviyede.`,
     );
     sentences.push(
-      `Düşüşten önceki 30 günde olağan fiyatını ${price(deal.referencePrice)} olarak ölçtük; bugünkü fiyat bunun %${formatPercent(deal.discountPercent)} altında.`,
+      `Düşüşten önceki olağan fiyatını ${price(deal.referencePrice)} olarak ölçtük; bugünkü fiyat bunun %${formatPercent(deal.discountPercent)} altında.`,
     );
   } else if (deal.discountPercent > 0) {
     sentences.push(
-      `${name} şu anda ${price(deal.currentPrice)}. Düşüşten önceki 30 günde olağan fiyatını ${price(deal.referencePrice)} olarak ölçtük; bugünkü fiyat bunun %${formatPercent(deal.discountPercent)} altında.`,
+      `${name} şu anda ${price(deal.currentPrice)}. Düşüşten önceki olağan fiyatını ${price(deal.referencePrice)} olarak ölçtük; bugünkü fiyat bunun %${formatPercent(deal.discountPercent)} altında.`,
     );
   } else {
     sentences.push(

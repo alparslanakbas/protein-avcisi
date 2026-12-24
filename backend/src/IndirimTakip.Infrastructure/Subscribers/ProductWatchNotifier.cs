@@ -51,10 +51,21 @@ public class ProductWatchNotifier(
                 continue;
 
             var newPrice = lastTwoPrices[0];
-            var oldPrice = lastTwoPrices[1];
 
             foreach (var watch in group)
             {
+                // Son taramadan ucuz olması yetmiyor: ürünü 3.126 ₺'yken takibe alan biri için 3.898'e çıkıp 3.586'ya
+                // inen fiyat düşmüş değil (9 Eylül'de böyle bir posta gitti). Takip, fiyat o kişinin gördüğünün
+                // altına inene kadar açık kalıyor.
+                var takipFiyati = await db.PriceHistories
+                    .Where(ph => ph.ProductId == group.Key && ph.ScrapedAt <= watch.CreatedAt)
+                    .OrderByDescending(ph => ph.ScrapedAt)
+                    .Select(ph => (decimal?)ph.Price)
+                    .FirstOrDefaultAsync(cancellationToken);
+                var oldPrice = Math.Min(lastTwoPrices[1], takipFiyati ?? lastTwoPrices[1]);
+                if (newPrice >= oldPrice)
+                    continue;
+
                 var html = BuildNotifyHtml(watch.Product!, oldPrice, newPrice, frontendBaseUrl, gorselAyarlari.TabanAdres);
                 try
                 {

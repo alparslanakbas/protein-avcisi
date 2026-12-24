@@ -265,8 +265,9 @@ export const GLOSSARY: GlossaryGroup[] = [
         term: 'Gerçek İndirim (Protein Avcısı tanımı)',
         slug: 'gercek-indirim',
         definition:
-          'Bir ürünün şu anki fiyatının, bu fiyat başlamadan önceki 30 günde en az bir hafta boyunca görülen en düşük fiyatın da altında olması; ' +
-          'zam yapılıp eski fiyata dönülmesi indirim sayılmaz. ' +
+          'Bir ürünün şu anki fiyatının, indirimden önce gerçekten satıldığı fiyatın altında olması. Ürün, indirimden ' +
+          'önceki 30 günün en az yedi gününde ya da önceki 90 günün en az üçte birinde bugünkü fiyata ya da daha ' +
+          'ucuza satıldıysa indirim sayılmaz; fiyatı yükseltip geri çekmek de öyle. ' +
           'Markanın kendi sitesinde yazan "eski fiyat/yeni fiyat" beyanına değil, bizim topladığımız fiyat ' +
           'geçmişine dayanır — Protein Avcısı bu ayrımı "Gerçek İndirim" ve "Mağaza Kampanyası" olarak iki ayrı ' +
           'etiketle gösterir.',

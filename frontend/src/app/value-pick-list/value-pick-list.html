@@ -75,7 +75,7 @@
                   } @else if (pick.isAtThirtyDayLow) {
                     <span class="pa-positive-badge whitespace-nowrap" title="Bizim fiyat geçmişimize göre son 30 günün en düşük fiyatı">30 günün en düşüğü</span>
                   } @else if (pick.discountPercent > 0) {
-                    <span class="pa-positive-badge whitespace-nowrap" title="Düşüşten önceki 30 günde en az bir hafta görülen en düşük fiyata göre, bizim fiyat geçmişimizden">Gerçek indirim -%{{ pick.discountPercent | number: '1.0-1' }}</span>
+                    <span class="pa-positive-badge whitespace-nowrap" title="Ürünün indirimden önce gerçekten satıldığı fiyata göre, bizim fiyat geçmişimizden">Gerçek indirim -%{{ pick.discountPercent | number: '1.0-1' }}</span>
                   }
                 </div>
               </div>

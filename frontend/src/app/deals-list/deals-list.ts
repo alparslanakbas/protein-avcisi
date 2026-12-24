@@ -96,7 +96,7 @@ const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: '"İndirimdekiler" ile "Mağaza Kampanyaları" arasındaki fark nedir?',
     answer:
-      '"İndirimdekiler", bizim topladığımız gerçek fiyat geçmişine dayanır — bir ürünün güncel fiyatı, bu fiyat başlamadan önceki 30 günde en az bir hafta boyunca gördüğümüz en düşük fiyatın da altındaysa burada listelenir; zamdan sonra eski fiyatına dönen ürün sayılmaz. "Mağaza Kampanyaları" ise markanın kendi sitesinde beyan ettiği eski/yeni fiyat farkıdır, henüz bizim tarafımızdan doğrulanmamıştır.',
+      '"İndirimdekiler", bizim topladığımız gerçek fiyat geçmişine dayanır: güncel fiyatı, indirimden önce gerçekten satıldığı fiyatın altında olan ürünler burada listelenir. Önceki 30 günün en az yedi gününde ya da önceki 90 günün en az üçte birinde bu fiyata ya da daha ucuza satılmış ürün listelenmez; fiyatını yükseltip geri çeken ürün de böyle elenir. "Mağaza Kampanyaları" ise markanın kendi sitesinde beyan ettiği eski/yeni fiyat farkıdır, henüz bizim tarafımızdan doğrulanmamıştır.',
   },
   {
     question: 'Fiyatlar ne sıklıkla güncelleniyor?',
