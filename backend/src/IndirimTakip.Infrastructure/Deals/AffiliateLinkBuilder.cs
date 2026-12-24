@@ -25,7 +25,7 @@ public sealed class AffiliateOptions
 }
 
 /// <summary>
-/// Ürün adresine markanın ortaklık takip kodunu ekler.
+/// Ürünün mağaza adresine kaynağımızı (utm) ve varsa markanın ortaklık takip kodunu ekler.
 /// </summary>
 public static class AffiliateLinkBuilder
 {
@@ -40,37 +40,52 @@ public static class AffiliateLinkBuilder
     };
 
     /// <summary>
-    /// Kod tanımlıysa adrese takip parametresini ekler, değilse adresi
-    /// olduğu gibi döndürür. Adres bozuksa da dokunmaz — yönlendirmenin
-    /// çalışması, takip edilmesinden önce gelir. Ağdaki bir bayinin adresi
-    /// ağın bağlantısıyla sarılır (marka kodundan önce: bayide markanın kodu geçmez).
+    /// Mağazanın kendi analizinde trafiğimizin görünmesi için eklenen parametreler (24 Aralık; markalarla
+    /// iş birliği konuşulurken gönderdiğimiz tıklamayı kendi panellerinde görsünler).
+    /// </summary>
+    /// <remarks>
+    /// <c>utm_medium</c> süs değil: Google Analytics yalnız <c>utm_source</c> gördüğünde ziyareti "referral"
+    /// kanalından çıkarıp "Unassigned"a yazıyor; etiketsiz bağlantıdan daha kötü görünürdük.
+    /// </remarks>
+    private static readonly (string Ad, string Deger)[] Kaynak =
+        [("utm_source", "proteinavcisi"), ("utm_medium", "referral")];
+
+    /// <summary>
+    /// Mağaza adresini tıklanacak hale getirir: kod tanımlıysa markanın takip parametresi, her adreste
+    /// <see cref="Kaynak"/>. Ağdaki bir bayinin adresi ağın bağlantısıyla sarılır ve başka hiçbir şey
+    /// eklenmez (marka kodundan önce: bayide markanın kodu geçmez, UTM'leri de ağ istiyor). Mutlak http(s)
+    /// adresi olmayan her şeye dokunulmaz — yönlendirmenin çalışması, takip edilmesinden önce gelir.
     /// </summary>
     public static string Apply(string url, string? brandName, AffiliateOptions options)
     {
         if (AgBaglantisi(url, options) is { } ag)
             return ag;
 
-        if (string.IsNullOrWhiteSpace(url) || string.IsNullOrWhiteSpace(brandName))
+        if (!HttpAdresi(url, out _))
             return url;
 
-        if (options.TrackingCodes is null ||
-            !options.TrackingCodes.TryGetValue(brandName, out var code) ||
-            string.IsNullOrWhiteSpace(code))
+        if (!string.IsNullOrWhiteSpace(brandName) && options.TrackingCodes is not null &&
+            options.TrackingCodes.TryGetValue(brandName, out var code) && !string.IsNullOrWhiteSpace(code))
         {
-            return url;
+            url = ParametreEkle(url, string.IsNullOrWhiteSpace(options.ParameterName) ? "tracking" : options.ParameterName, code);
         }
 
-        var parameter = string.IsNullOrWhiteSpace(options.ParameterName) ? "tracking" : options.ParameterName;
-
-        // Adreste zaten aynı parametre varsa ikinci kez eklemiyoruz; marka
-        // tarafında hangisinin okunacağı belirsiz olurdu.
-        if (url.Contains($"?{parameter}=", StringComparison.OrdinalIgnoreCase) ||
-            url.Contains($"&{parameter}=", StringComparison.OrdinalIgnoreCase))
-        {
+        // Adres kendi kaynak etiketini taşıyorsa karışılmıyor: onun kaynağı bizim türümüzle yan yana yanlış okunurdu.
+        if (ParametreVar(url, Kaynak[0].Ad))
             return url;
-        }
+        foreach (var (ad, deger) in Kaynak)
+            url = ParametreEkle(url, ad, deger);
+        return url;
+    }
 
-        var pair = $"{Uri.EscapeDataString(parameter)}={Uri.EscapeDataString(code)}";
+    /// <summary>
+    /// Sorgu parametresini ekler; adreste aynı adla bir parametre varsa dokunmaz (mağaza tarafında
+    /// hangisinin okunacağı belirsiz olurdu).
+    /// </summary>
+    private static string ParametreEkle(string url, string ad, string deger)
+    {
+        if (ParametreVar(url, ad))
+            return url;
 
         // Adreste sorgu dizesi varsa & ile, yoksa ? ile eklenmeli; yanlış
         // ayraç linki tamamen bozar. Bağlantı çapası (#) varsa parametre
@@ -80,8 +95,16 @@ public static class AffiliateLinkBuilder
         var fragment = fragmentIndex >= 0 ? url[fragmentIndex..] : string.Empty;
 
         var separator = basePart.Contains('?') ? '&' : '?';
-        return $"{basePart}{separator}{pair}{fragment}";
+        return $"{basePart}{separator}{Uri.EscapeDataString(ad)}={Uri.EscapeDataString(deger)}{fragment}";
     }
+
+    private static bool ParametreVar(string url, string ad) =>
+        url.Contains($"?{ad}=", StringComparison.OrdinalIgnoreCase) ||
+        url.Contains($"&{ad}=", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Şema kontrolü gerekli: Linux'ta "/urun" mutlak bir file:// adresi olarak ayrıştırılıyor.</summary>
+    private static bool HttpAdresi(string url, out Uri uri) =>
+        Uri.TryCreate(url, UriKind.Absolute, out uri!) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
     /// <summary>
     /// ReklamAction deep link'i: panelin teklif sayfasındaki "Add Deep Link" aracının ürettiği biçimin aynısı
@@ -92,9 +115,7 @@ public static class AffiliateLinkBuilder
     /// </summary>
     private static string? AgBaglantisi(string url, AffiliateOptions options)
     {
-        if (string.IsNullOrWhiteSpace(options.ReklamActionAffiliateId) ||
-            !Uri.TryCreate(url, UriKind.Absolute, out var uri) ||
-            (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+        if (string.IsNullOrWhiteSpace(options.ReklamActionAffiliateId) || !HttpAdresi(url, out var uri))
             return null;
         var host = uri.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? uri.Host[4..] : uri.Host;
         if (!ReklamActionTeklifleri.TryGetValue(host, out var teklif))
@@ -124,7 +145,7 @@ public static class AffiliateLinkBuilder
     public static string ToLocation(string url) =>
         !url.AsSpan().ContainsAnyExceptInRange('!', '~')
             ? url
-            : Uri.TryCreate(url, UriKind.Absolute, out var uri) && (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp)
+            : HttpAdresi(url, out var uri)
                 ? uri.AbsoluteUri
                 : url;
 }
