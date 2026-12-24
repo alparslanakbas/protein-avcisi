@@ -66,10 +66,11 @@ export class ArticlePage implements OnInit {
       headline: article.title,
       description: article.summary,
       datePublished: article.publishedAt,
+      // Yalnız içerik gerçekten yenilendiyse dolu (bkz. Article.UpdatedAt); boşsa alan hiç yazılmıyor.
+      ...(article.updatedAt ? { dateModified: article.updatedAt } : {}),
       ...(article.coverImageUrl ? { image: article.coverImageUrl } : {}),
       author: { '@type': 'Person', name: FOUNDER.name, url: FOUNDER.blogUrl },
       // Logo: Organization şemasıyla aynı 512 px ikon (Google önerilen alan sayıyor; SEO denetimi, 9. madde).
-      // dateModified yok: yazılarda güncellenme tarihi tutulmuyor, uydurulmuyor.
       publisher: {
         '@type': 'Organization',
         name: SITE_NAME,

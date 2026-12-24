@@ -116,6 +116,7 @@ interface FilterOptions {
 interface ArticleSitemapEntry {
   slug: string;
   publishedAt: string;
+  updatedAt: string | null;
 }
 
 interface BrandCategoryPair {
@@ -308,7 +309,7 @@ async function sitemapParcalari(origin: string): Promise<Record<SitemapParcasi, 
     articles
       .map(
         (a) =>
-          `<url><loc>${origin}/rehber/${a.slug}</loc><lastmod>${new Date(a.publishedAt).toISOString()}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>`,
+          `<url><loc>${origin}/rehber/${a.slug}</loc><lastmod>${new Date(a.updatedAt ?? a.publishedAt).toISOString()}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>`,
       )
       .join('');
 
@@ -319,7 +320,7 @@ async function sitemapParcalari(origin: string): Promise<Record<SitemapParcasi, 
     'marka-kategori': { urls: brandCategoryUrls, lastmod: null },
     kategoriler: { urls: categoryUrls, lastmod: null },
     karsilastirma: { urls: comparisonUrls, lastmod: null },
-    rehber: { urls: articleUrls, lastmod: enYeniTarih(articles.map((a) => a.publishedAt)) },
+    rehber: { urls: articleUrls, lastmod: enYeniTarih(articles.map((a) => a.updatedAt ?? a.publishedAt)) },
     sayfalar: { urls: `<url><loc>${origin}/</loc><changefreq>hourly</changefreq><priority>1.0</priority></url>` + legalUrls, lastmod: null },
   };
 }
