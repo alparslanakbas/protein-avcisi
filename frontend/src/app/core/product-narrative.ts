@@ -62,7 +62,7 @@ function priceParagraph(deal: Deal, discountEventCount?: number): string {
     );
   } else {
     sentences.push(
-      `${name} şu anda ${price(deal.currentPrice)} ve bu, ölçtüğümüz olağan fiyatla aynı seviyede; yani şu an gerçek bir indirim yok.`,
+      `${name} şu anda ${price(deal.currentPrice)}; kendi fiyat geçmişimize göre bu, gerçek bir indirim değil.`,
     );
   }
 

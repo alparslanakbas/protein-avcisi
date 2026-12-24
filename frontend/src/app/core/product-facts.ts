@@ -109,13 +109,16 @@ export function buildProductFacts(deal: Deal, discountEventCount?: number): Prod
     });
   }
 
-  facts.push({
-    label: 'Bizim ölçtüğümüz referans fiyat',
-    value:
-      deal.referencePrice > deal.currentPrice
-        ? `${formatPrice(deal.referencePrice)} — güncel fiyat bunun %${formatPercent(deal.discountPercent)} altında`
-        : `${formatPrice(deal.referencePrice)} — güncel fiyat referansla aynı seviyede`,
-  });
+  // İndirim yokken referans yalnızca bugünkü fiyat (backend PriceSummaryRefresher); geçen haftanın altında ama ondan
+  // önce daha ucuz olan üründe onu "ölçtüğümüz fiyat" diye göstermek yanlış olurdu.
+  facts.push(
+    deal.referencePrice > deal.currentPrice
+      ? {
+          label: 'Bizim ölçtüğümüz referans fiyat',
+          value: `${formatPrice(deal.referencePrice)} — güncel fiyat bunun %${formatPercent(deal.discountPercent)} altında`,
+        }
+      : { label: 'Gerçek indirim', value: 'Şu an yok (kendi fiyat geçmişimize göre)' },
+  );
 
   if (deal.lowestSince) {
     facts.push({
