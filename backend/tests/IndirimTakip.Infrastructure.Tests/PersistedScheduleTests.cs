@@ -54,4 +54,40 @@ public class PersistedScheduleTests
     [Fact]
     public void Gunluk_is_kaydi_yoksa_siradaki_saati_bekler() =>
         Assert.Equal(TimeSpan.FromHours(5), PersistedSchedule.TimeUntilDailyDue(null, GunlukSaat, Simdi));
+
+    // CANLI DURUM (17 Aralık): sıradaki tur 23:59:59.5162225 sonraydı; Task.Delay milisaniye altını
+    // atınca iş 07:00'den hemen önce uyandı ve Telegram mesajı "23:59 geç" sayılıp atlandı.
+    [Fact]
+    public async Task Bekleme_vadeden_once_uyanmaz()
+    {
+        var vade = new DateTimeOffset(2026, 12, 17, 7, 0, 0, TimeSpan.Zero);
+        var saat = new ErkenUyananSaat(vade - TimeSpan.Parse("23:59:59.5162225"));
+
+        await PersistedSchedule.VadeyeKadarBekleAsync(vade, saat, CancellationToken.None);
+
+        Assert.True(saat.GetUtcNow() >= vade, $"{saat.GetUtcNow():O} vadeden önce");
+        Assert.True(saat.GetUtcNow() < vade.AddSeconds(1), $"{saat.GetUtcNow():O} vadeden çok sonra");
+    }
+
+    /// <summary>Beklemeyi hemen bitirir ve saati ilerletir; ilk uzun beklemede duvar saati 3 ms geride kalır.</summary>
+    private sealed class ErkenUyananSaat(DateTimeOffset simdi) : TimeProvider
+    {
+        private DateTimeOffset _simdi = simdi;
+
+        public override DateTimeOffset GetUtcNow() => _simdi;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            _simdi += dueTime > TimeSpan.FromHours(1) ? dueTime - TimeSpan.FromMilliseconds(3) : dueTime;
+            callback(state);
+            return new BosZamanlayici();
+        }
+
+        private sealed class BosZamanlayici : ITimer
+        {
+            public bool Change(TimeSpan dueTime, TimeSpan period) => true;
+            public void Dispose() { }
+            public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+        }
+    }
 }

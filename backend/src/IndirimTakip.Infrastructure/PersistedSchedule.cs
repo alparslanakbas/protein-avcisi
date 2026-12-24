@@ -60,6 +60,21 @@ public static class PersistedSchedule
     }
 
     /// <summary>
+    /// <paramref name="vade"/> gelene kadar bekler; döndüğünde saat vadeden önce olamaz.
+    /// </summary>
+    /// <remarks>
+    /// <c>Task.Delay</c> sürenin milisaniye altını atıyor ve duvar saatini değil kendi sayacını
+    /// izliyor: 24 saatlik tek bekleme vadeden bir milisaniye kadar ÖNCE uyanabiliyor. O an saatine
+    /// bakan iş "bugünkü saat gelmedi, dünküne 23:59 geciktim" diyor; Telegram mesajı 17-24 Aralık'ta
+    /// sekiz günün yedisinde böyle atlandı.
+    /// </remarks>
+    internal static async Task VadeyeKadarBekleAsync(DateTimeOffset vade, TimeProvider saat, CancellationToken cancellationToken)
+    {
+        while (vade - saat.GetUtcNow() is var kalan && kalan > TimeSpan.Zero)
+            await Task.Delay(TimeSpan.FromMilliseconds(Math.Ceiling(kalan.TotalMilliseconds)), saat, cancellationToken);
+    }
+
+    /// <summary>
     /// Sıra gelene kadar bekler, işi çalıştırır, tamamlanmayı kaydeder ve uygulama
     /// kapanana kadar tekrarlar. <paramref name="run"/> her seferinde yeni bir kapsamla çağrılır.
     /// </summary>
@@ -95,13 +110,14 @@ public static class PersistedSchedule
             try
             {
                 var lastCompleted = await ReadLastCompletedAsync(scopeFactory, jobName, stoppingToken);
-                var wait = timeUntilDue(lastCompleted, DateTimeOffset.UtcNow);
+                var now = DateTimeOffset.UtcNow;
+                var wait = timeUntilDue(lastCompleted, now);
                 if (wait > TimeSpan.Zero)
                 {
                     logger.LogInformation(
                         "{Job}: son tamamlanma {LastCompleted:u}, sıradaki tur {Wait} sonra.",
                         jobName, lastCompleted, wait);
-                    await Task.Delay(wait, stoppingToken);
+                    await VadeyeKadarBekleAsync(now + wait, TimeProvider.System, stoppingToken);
                 }
 
                 using (var scope = scopeFactory.CreateScope())
