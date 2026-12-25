@@ -141,9 +141,11 @@ const MIN_PRODUCTS_FOR_SITEMAP = 3;
 const MIN_PRODUCTS_FOR_COMPARISON = 40;
 
 /** Kilogram fiyatının karşılaştırıldığı kategoriler (arka uçtaki KgKarsilastirilabilir ile aynı).
- *  Hiçbirinde ürünü olmayan markanın karşılaştırma sayfasında yalnız ham ortalama kalıyor: yalnız
- *  atıştırmalık satan Gigi's 26 Aralık'ta eşiği geçince 26 böyle sayfa taranmaya sunulacaktı. */
+ *  Buralarda ürünü olmayan markanın karşılaştırma sayfasında yalnız ham ortalama kalıyor: yalnız
+ *  atıştırmalık satan Gigi's 26 Aralık'ta eşiği geçince 26 böyle sayfa taranmaya sunulacaktı. Tek
+ *  ürün de yetmiyor: One Up'ı 53 vitamininin yanındaki bir kutu kafein haritaya geri sokuyordu. */
 const KG_COMPARABLE_CATEGORIES = new Set(['protein-tozu', 'kreatin', 'kilo-hacim', 'amino-asitler', 'pre-workout']);
+const MIN_KG_PRODUCTS_FOR_COMPARISON = 5;
 
 // sitemap.xml ürün sayısına göre büyüyor, statik dosya olamaz — ham veriyi
 // backend'den (/api/products/sitemap) çekip burada XML'e çeviriyoruz. Bu
@@ -289,17 +291,23 @@ async function sitemapParcalari(origin: string): Promise<Record<SitemapParcasi, 
   // sayfası yine çalışıyor, sadece taranmaya sunulmuyor (ürün incelemesi
   // sayfalarındaki "ince içeriği sitemap'e koyma" kararıyla aynı mantık).
   const productCountByBrand = new Map<string, number>();
-  const kgComparableBrands = new Set<string>();
+  const kgProductCountByBrand = new Map<string, number>();
   for (const pair of brandCategoryPairs) {
     const key = brandSlug(pair.brandName);
     productCountByBrand.set(key, (productCountByBrand.get(key) ?? 0) + pair.productCount);
-    if (KG_COMPARABLE_CATEGORIES.has(pair.category)) kgComparableBrands.add(key);
+    if (KG_COMPARABLE_CATEGORIES.has(pair.category)) {
+      kgProductCountByBrand.set(key, (kgProductCountByBrand.get(key) ?? 0) + pair.productCount);
+    }
   }
 
   const comparisonPairs: string[] = [];
   const sortedBrands = [...filters.brands]
     .map((b) => brandSlug(b))
-    .filter((b) => (productCountByBrand.get(b) ?? 0) >= MIN_PRODUCTS_FOR_COMPARISON && kgComparableBrands.has(b))
+    .filter(
+      (b) =>
+        (productCountByBrand.get(b) ?? 0) >= MIN_PRODUCTS_FOR_COMPARISON &&
+        (kgProductCountByBrand.get(b) ?? 0) >= MIN_KG_PRODUCTS_FOR_COMPARISON,
+    )
     .sort();
   for (let i = 0; i < sortedBrands.length; i++) {
     for (let j = i + 1; j < sortedBrands.length; j++) {
