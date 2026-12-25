@@ -3,7 +3,7 @@ using HtmlAgilityPack;
 namespace IndirimTakip.Infrastructure.Scraping;
 
 // SSN, HIQ ve ProteinOcean besin değerlerini klasik bir <table> içinde
-// veriyor (Hardline'ınki div tabanlı, o kendi scraper'ında ayrıca ele
+// veriyor (Hardline'ınki JSON, o kendi scraper'ında ayrıca ele
 // alınıyor). Satırları ham (etiket, değer) çiftlerine çeviren ortak yer —
 // normalize etme/filtreleme işi NutritionParser'da.
 internal static class HtmlNutritionExtractor

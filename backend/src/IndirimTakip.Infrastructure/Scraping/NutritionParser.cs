@@ -4,8 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace IndirimTakip.Infrastructure.Scraping;
 
-// Besin değeri tabloları 4 markada da farklı HTML yapılarında geliyor
-// (Hardline'da div satırları, HIQ'da <table>, SSN'de açıklama içindeki tablo,
+// Besin değeri tabloları 4 markada da farklı yapılarda geliyor
+// (Hardline'da JSON satırları, HIQ'da <table>, SSN'de açıklama içindeki tablo,
 // ProteinOcean'da __NEXT_DATA__ içinde HTML). Her scraper kendi yapısından
 // ham (etiket, değer) çiftlerini çıkarıyor; normalize etme, JSON'a çevirme ve
 // protein değerini ayrıştırma işi burada — tek yerde — yapılıyor.

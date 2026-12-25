@@ -2,9 +2,10 @@ using System.Text.RegularExpressions;
 
 namespace IndirimTakip.Infrastructure.Scraping;
 
-// Hardline ve ProteinOcean, HIQ'nun aksine ürün isimlerine yapılandırılmış
-// bir kategori/etiket bilgisi eklemiyor (Hardline hiç kategori vermiyor,
-// ProteinOcean'ın GraphQL API'si tek "Tüm Ürünler" kategorisi kullanıyor) —
+// ProteinOcean, HIQ'nun aksine ürün isimlerine yapılandırılmış bir
+// kategori/etiket bilgisi eklemiyor (GraphQL API'si tek "Tüm Ürünler"
+// kategorisi kullanıyor; Hardline Aralık 2026'da kategori vermeye başladı,
+// aksesuarları önce kendi okuyucusunda kategoriyle eleniyor) —
 // bu yüzden HIQ'daki gibi Shopify "tags" ("type:wearable"/"type:equipment")
 // bazlı bir filtre burada mümkün değil, isim bazlı bir kelime listesi
 // kullanılıyor. Site kapsamı spor takviyesi/protein — tişört, hoodie,
