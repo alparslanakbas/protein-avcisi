@@ -21,9 +21,10 @@ namespace IndirimTakip.Infrastructure.Scraping;
 /// WheyProof yayınlıyor (<c>https://api.wheyproof.com/.well-known/http-message-signatures-directory</c>);
 /// bu yüzden anahtar iki sitenin .env'inde AYNI (26 Ekim'de özetle karşılaştırıldı).
 ///
-/// <b>İmzalama şu an KAPALI</b> (<c>WebBotAuth:SignRequests: false</c>): 8 Ekim'de kayıtsız imzalı
-/// istekler sunucudan da evden de 429 aldı, imzasızlar evden 200. Shopify kaydı onaylayınca açılacak.
-/// Anahtar yoksa ya da bozuksa da kapalı; bozuk ayar siteyi durdurmuyor, açılışta <see cref="Sorun"/>
+/// <b>İki yerde onaylı:</b> Cloudflare doğrulanmış bot (12 Aralık 2026), Shopify kayıtlı bot (18 Aralık).
+/// Cloudflare'in onayı Shopify dışındaki mağazalarda da geçerli: imzasız isteğe 403 veren Renovafood imzalıya
+/// açılıyor. Hepsi değil: Supplementler'in doğrulaması imzalı isteği de durduruyor (25 Aralık, ölçüldü).
+/// Anahtar yoksa ya da bozuksa imza kapalı; bozuk ayar siteyi durdurmuyor, açılışta <see cref="Sorun"/>
 /// günlüğe yazılıyor.
 /// </remarks>
 public sealed class WebBotImzasi

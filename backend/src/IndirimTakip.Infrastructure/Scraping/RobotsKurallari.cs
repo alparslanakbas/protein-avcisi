@@ -265,6 +265,13 @@ public sealed class RobotsTxtIsleyicisi(RobotsTxtOnbellegi onbellek, ILogger<Rob
         "kiperin.com",
     };
 
+    /// <summary>
+    /// Bot kimliğiyle ve imzalı okuduğumuz bütün mağazalar: Shopify'dakiler ve Cloudflare'in imzasız
+    /// isteğe kapattığı Renovafood.
+    /// </summary>
+    public static readonly IReadOnlySet<string> ImzaliAdresler =
+        new HashSet<string>(ShopifyAdresleri.Append("renovafood.com.tr"), StringComparer.OrdinalIgnoreCase);
+
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var uri = request.RequestUri;

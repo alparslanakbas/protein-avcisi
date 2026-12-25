@@ -1,5 +1,7 @@
 using System.Net;
+using IndirimTakip.Core.Scraping;
 using IndirimTakip.Infrastructure.Scraping;
+using IndirimTakip.Infrastructure.Scraping.Renovafood;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Http;
@@ -365,6 +367,29 @@ public class ShopifyTuneliTests
             Assert.Contains("wheyproofbot/1.0", ua);
             Assert.DoesNotContain("Chrome", ua);
         }
+    }
+
+    // Renovafood imzasız isteğe 403 veriyor (25 Aralık 2026): kimlik ya da imza düşerse kaynak sessizce bayatlar.
+    [Fact]
+    public void Renovafood_normal_turda_bot_kimligiyle_ve_imzali()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddInfrastructure(new ConfigurationBuilder().Build());
+        using var sp = services.BuildServiceProvider();
+        using var kapsam = sp.CreateScope();
+
+        Assert.Contains(kapsam.ServiceProvider.GetServices<IBrandScraper>(), s => s is RenovafoodScraper);
+        Assert.Contains("wheyproofbot/1.0",
+            sp.GetRequiredService<IHttpClientFactory>().CreateClient("RenovafoodScraper").DefaultRequestHeaders.UserAgent.ToString());
+
+        var zincir = new List<Type>();
+        for (var isleyici = sp.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler("RenovafoodScraper");
+             isleyici is DelegatingHandler sarici; isleyici = sarici.InnerHandler!)
+            zincir.Add(sarici.GetType());
+        // Önce robots.txt: izin verilmeyen istek imzalanmıyor.
+        Assert.Equal([typeof(RobotsTxtIsleyicisi), typeof(WebBotImzaIsleyicisi)],
+            zincir.Where(t => t == typeof(RobotsTxtIsleyicisi) || t == typeof(WebBotImzaIsleyicisi)));
     }
 
     [Fact]

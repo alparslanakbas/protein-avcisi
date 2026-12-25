@@ -299,23 +299,17 @@ public static class DependencyInjection
         });
         services.AddScoped<IBrandScraper>(sp => sp.GetRequiredService<ProteinPazariScraper>());
 
-        // RENOVAFOOD — SUNUCUDA TARANMIYOR, DIŞARIDAN GÖNDERİLİYOR.
-        //
-        // Site sunucumuzun datacenter aralığını engelliyor: ürün sayfaları
-        // VM'den 403 (User-Agent'lı da, UA'sız da), ev bağlantısından 200.
-        // Supplementler'le aynı sebep, tek farkı oradaki engelin Cloudflare
-        // managed challenge, buradakinin düz 403 olması — çözüm aynı tünel.
-        // 4 Eylül'de ölçüldü: normal çıkıştan 403, tünelden 200 (750 kB).
-        //
-        // KAYIT BİLEREK YARIM: Supplementler'deki gerekçenin aynısı —
-        // IBrandScraper olarak kaydedilirse 6 saatlik tur bu kaynağı da
-        // denemeye kalkar ve her turda 403'e takılıp hata üretir.
+        // RENOVAFOOD — Shopify değil ama onlar gibi bot kimliğiyle ve imzalı: site sunucumuzun aralığına
+        // 403 veriyor, Cloudflare'in doğruladığı bota (12 Aralık 2026'dan beri biziz) açık. O güne kadar ev
+        // tünelinden okunuyordu; toplayıcı (IndirimTakip.Toplayici) hâlâ okuyabiliyor, imza bir gün yetmezse
+        // sunucudaki cron satırını açmak yeterli.
         services.AddHttpClient<RenovafoodScraper>(client =>
         {
             client.BaseAddress = new Uri("https://renovafood.com.tr/");
-            client.DefaultRequestHeaders.UserAgent.ParseAdd(BrowserUserAgent);
+            client.DefaultRequestHeaders.UserAgent.ParseAdd(botKimligi);
             client.Timeout = TimeSpan.FromSeconds(30);
-        });
+        }).AddHttpMessageHandler(RobotsIsleyicisi).AddHttpMessageHandler(ImzaIsleyicisi);
+        services.AddScoped<IBrandScraper>(sp => sp.GetRequiredService<RenovafoodScraper>());
 
         services.AddHttpClient<TorqScraper>(client =>
         {
@@ -480,8 +474,8 @@ public static class DependencyInjection
             client.Timeout = TimeSpan.FromSeconds(30);
             client.DefaultRequestHeaders.UserAgent.ParseAdd(BrowserUserAgent);
         }).AddHttpMessageHandler(sp => new RobotsTxtIsleyicisi(sp.GetRequiredService<RobotsTxtOnbellegi>(),
-            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RobotsTxtIsleyicisi>>(), RobotsTxtIsleyicisi.ShopifyAdresleri))
-            .AddHttpMessageHandler(sp => new WebBotImzaIsleyicisi(sp.GetRequiredService<WebBotImzasi>(), RobotsTxtIsleyicisi.ShopifyAdresleri));
+            sp.GetRequiredService<Microsoft.Extensions.Logging.ILogger<RobotsTxtIsleyicisi>>(), RobotsTxtIsleyicisi.ImzaliAdresler))
+            .AddHttpMessageHandler(sp => new WebBotImzaIsleyicisi(sp.GetRequiredService<WebBotImzasi>(), RobotsTxtIsleyicisi.ImzaliAdresler));
         services.AddScoped<ProductRatingRefreshService>();
 
         services.AddScoped<ScrapeIngestionService>();

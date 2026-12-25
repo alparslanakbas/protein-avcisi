@@ -21,10 +21,9 @@ using Microsoft.Extensions.Logging;
 // 200 dönüyor (ölçüldü). Böylece site isterse bizi User-Agent'a bakarak
 // engelleyebilir; gizlenmiyoruz.
 //
-// İKİ KAYNAK: Supplementler ve Renovafood. İkisi de aynı sebeple burada —
-// sunucunun datacenter aralığından engelleniyorlar, ev bağlantısından
-// açılıyorlar. Renovafood'un engeli düz 403 (Supplementler'inki gibi JS
-// challenge değil) ama sonuç aynı ve çözüm de aynı tünel.
+// İKİ KAYNAK: Supplementler ve Renovafood. Cron yalnız Supplementler'i
+// çalıştırıyor: Renovafood 25 Aralık 2026'dan beri sunucudan, imzalı okunuyor
+// (Cloudflare doğrulanmış bota açık). İmza bir gün yetmezse yedek yol burası.
 //
 // Kullanım:
 //   IndirimTakip.Toplayici.exe supplementler

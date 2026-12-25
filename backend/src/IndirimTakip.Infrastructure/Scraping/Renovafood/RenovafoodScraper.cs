@@ -14,11 +14,10 @@ namespace IndirimTakip.Infrastructure.Scraping.Renovafood;
 ///
 /// Sitemap adresi ikas'takinden farklı: <c>/sitemap/products/0.xml</c>.
 ///
-/// <b>ŞU AN DEVRE DIŞI — site sunucumuzun IP'sini ENGELLİYOR.</b> Deploy
-/// sonrası ölçüldü: sitemap VM'den 200 dönüyor ama ürün sayfaları 403
-/// (User-Agent'lı da, UA'sız da). Geliştirme makinesinden 38/38 ürün
-/// sorunsuz alınıyordu, yani kod doğru — engel ağ tarafında.
-/// Supplementler.com ile aynı durum; DI kaydı yorumda bekliyor.
+/// <b>Site sunucumuzun aralığına ürün sayfalarında 403 veriyor, doğrulanmış
+/// bota açık.</b> 4 Eylül'den 25 Aralık 2026'ya kadar ev tünelinden okundu.
+/// Botumuz 12 Aralık'ta Cloudflare'de doğrulandı; 25 Aralık'ta aynı sayfa aynı
+/// sunucudan imzasız 403, imzalı 200 döndü. Artık normal turda, imzalı okunuyor.
 /// </summary>
 public sealed class RenovafoodScraper(HttpClient httpClient, ILogger<RenovafoodScraper> logger)
     : SitemapSchemaOrgScraper(httpClient, logger)
@@ -26,4 +25,7 @@ public sealed class RenovafoodScraper(HttpClient httpClient, ILogger<RenovafoodS
     public override string BrandName => "Renovafood";
     public override string BaseUrl => "https://renovafood.com.tr";
     protected override string SitemapUrl => "https://renovafood.com.tr/sitemap/products/0.xml";
+
+    // Kayıtlı botun beyanı: mağaza başına dakikada en çok ~20 istek.
+    protected override TimeSpan DelayBetweenRequests => TimeSpan.FromSeconds(3);
 }

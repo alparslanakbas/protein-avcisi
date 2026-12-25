@@ -3,9 +3,9 @@
 #
 # Kullanım: calistir.sh <kaynak>     (supplementler | renovafood)
 #
-# İki kaynak da aynı sebeple burada: sunucunun datacenter aralığından
-# engelleniyorlar (Supplementler'de Cloudflare managed challenge, Renovafood'da
-# düz 403), ev bağlantısından açılıyorlar.
+# Supplementler sunucunun datacenter aralığından engelleniyor (Cloudflare managed
+# challenge), ev bağlantısından açılıyor. Renovafood 25 Aralık 2026'dan beri
+# sunucudan, imzalı okunuyor; burada yedek yol, cron'da satırı yok.
 #
 # Bu betik "toplayici" kullanıcısı (uid 999) olarak çalışıyor ve bu ÖNEMLİ:
 # yönlendirme kuralı (ip rule uidrange 999-999) yalnızca o kullanıcının

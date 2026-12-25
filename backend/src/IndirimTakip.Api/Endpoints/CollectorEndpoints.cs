@@ -43,6 +43,7 @@ internal static class CollectorEndpoints
         new(StringComparer.OrdinalIgnoreCase)
         {
             ["supplementler"] = typeof(SupplementlerScraper),
+            // 25 Aralık 2026'dan beri sunucudan okunuyor; burada yedek yol olarak duruyor.
             ["renovafood"] = typeof(RenovafoodScraper),
         };
 
