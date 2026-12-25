@@ -27,8 +27,10 @@ public static partial class ProductAttributeParser
         ["kaps"] = "Kapsül",
         ["caps"] = "Kapsül",
         ["softjel"] = "Softjel",
-        ["sase"] = "Şase",
-        ["şase"] = "Şase",
+        ["sase"] = "Saşe",
+        ["şase"] = "Saşe",
+        ["saşe"] = "Saşe",
+        ["şaşe"] = "Saşe",
     };
 
     // Kategori tahmini için anahtar kelimeler — SSN'in kendi kategori
@@ -118,77 +120,6 @@ public static partial class ProductAttributeParser
         CategoryKeywords.Select(c => c.Category)
             .Append("enerji-jeli-sporcu-icecekleri")
             .ToHashSet(StringComparer.Ordinal);
-
-    /// <summary>
-    /// Paket büyüklüğü. "mg" bir PAKET birimi değil, ETKEN MADDE DOZUdur —
-    /// bu yüzden isimde başka bir birim varsa mg'li eşleşme atlanıyor.
-    ///
-    /// Gerçek örnek: "Herbina Magnezyum Sitrat 500 mg 120 Tablet". İlk
-    /// eşleşmeyi almak paket boyutunu "500 Mg" yapıyordu; doğru cevap
-    /// "120 Tablet". Aynı hata canlıda West Nutrition'ın üç ürününde de
-    /// duruyordu ("200 Mg", "600 Mg", "8300 Mg"), yani Swiss'e özel değil.
-    ///
-    /// mg TAMAMEN elenmiyor: isimde başka birim hiç yoksa ("SWISS GH MATRIX
-    /// 2900MG") elde olan tek ölçü odur, boş bırakmaktansa o gösteriliyor.
-    /// </summary>
-    public static string? ExtractSize(string productName)
-    {
-        if (CokluPaketGrami(productName) is { } toplam)
-            return $"{toplam.ToString("0.##", CultureInfo.InvariantCulture)} Gr";
-
-        var matches = SizeRegex().Matches(productName);
-        if (matches.Count == 0)
-            return null;
-
-        static bool IsDoseUnit(Match m) =>
-            m.Groups["unit"].Value.Equals("mg", StringComparison.OrdinalIgnoreCase);
-
-        var match = matches.FirstOrDefault(m => !IsDoseUnit(m)) ?? matches[0];
-
-        var value = match.Groups["value"].Value.Replace(',', '.');
-        var unitKey = match.Groups["unit"].Value.ToLowerInvariant();
-        var unit = UnitCanonical.GetValueOrDefault(unitKey, unitKey);
-        return $"{value} {unit}";
-    }
-
-    /// <summary>
-    /// Kutuda satılan saşe ve porsiyonların toplam ağırlığı: "33 gr x 66 saşe", "24x5 gr", "30 Gr Çikolata - 15 Paket".
-    ///
-    /// Boy eskiden tek parçanın ağırlığı oluyordu ve servis sayısı ondan çıktığı için 78 saşelik kutu "1 servis,
-    /// 7.659 TL" görünüyordu (25 Aralık 2026). Çarpı işareti yoksa yalnız tek porsiyonluk ağırlıklar çarpılıyor:
-    /// "1040 Gr 32 Saşe" kutunun tamamı. Tersi de var: "240 GR (10 GR) - 1 ADET" kutunun değil tek saşenin fiyatı.
-    /// </summary>
-    private static decimal? CokluPaketGrami(string productName)
-    {
-        foreach (Match m in CokluPaketRegex().Matches(productName))
-        {
-            var parca = decimal.Parse(m.Groups["gram"].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
-            var adet = int.Parse(m.Groups["adet"].Value, CultureInfo.InvariantCulture);
-            if (adet is >= 1 and <= 200 && parca > 0 && (m.Groups["carpi"].Success || parca <= EnFazlaPorsiyonGrami))
-                return parca * adet;
-        }
-
-        return null;
-    }
-
-    private const decimal EnFazlaPorsiyonGrami = 60m;
-
-    /// <summary>
-    /// Ürün adında beyan edilen servis sayısı: "Mass Gainer 4000 gr 40 Servis", "500 g, 100 Porsiyon Kreatin".
-    ///
-    /// Porsiyon bilgisi vermeyen kaynaklarda tek servis kaynağı bu; verenlerde yanlış okunmuş porsiyonu ele veriyor
-    /// (o gainer'ın porsiyonu 12,5 g sanılıyordu, 320 servis çıkıyordu). 25 Aralık 2026'da 226 üründe ölçüldü: porsiyondan
-    /// hesaplanabilen 56'nın yalnız ikisi tutmuyor. "24 g Protein x 30 Servis" okunmuyor, orada çarpan kutu sayısını da
-    /// içeriyor.
-    /// </summary>
-    public static int? ExtractServingCount(string productName)
-    {
-        var match = ServisSayisiRegex().Match(HarfKatla(productName));
-        return match.Success && int.Parse(match.Groups["adet"].Value, CultureInfo.InvariantCulture) is > 0 and var adet ? adet : null;
-    }
-
-    [GeneratedRegex(@"(?<![\d.,x×*]|[x×*] )(?<adet>\d{1,3})\s*(?:servis|porsiyon|servings?)\b")]
-    private static partial Regex ServisSayisiRegex();
 
     // Aroma sözlüğü. "Parantez içini ya da tireden sonrasını aroma say" gibi
     // biçimsel bir kural GERÇEK VERİYLE ELENDİ: canlıda dolu olan 80 Flavor
@@ -558,6 +489,7 @@ public static partial class ProductAttributeParser
     // Büyüklüğü: 30 g"), en sonda daha gevşek olan geliyor.
     private static readonly Func<Regex>[] ServingSizeRegexes =
     [
+        ServingBeyanRegex,
         ServingPortionRegex,
         ServingScoopParenRegex,
         ServingScoopReversedRegex,
@@ -573,10 +505,23 @@ public static partial class ProductAttributeParser
     // metnin devamındaki gerçek porsiyon ifadesini ("1 porsiyon (60 g)")
     // aramayı sürdürüyor. Kreatin de dahil: "porsiyonda 5 g kreatin" saf
     // kreatinde porsiyona eşit olsa da söylediği şey kreatin miktarı.
+    //
+    // PAKETİN TAMAMI DA DEĞİLDİR (25 Aralık): "84 Servislik Ekonomik Boy: 255 g" ve "70 Servis · 2100 g" servis sayısının
+    // yanına paketi yazıyor; 255 g'lık kreatinin porsiyonu 255 g görünüyordu. Porsiyon beyanı ya sayısız ya "1 servis".
+    private const string TekServis = @"(?<!(?:\d\d|[2-9])\s{0,2})";
+
     private const string NotANutrientAmount =
         @"(?!\s*(?:protein|karbonhidrat|ya[gğ]|lif|[şs]eker|bcaa|eaa|kreatin|creatine|y[üu]ksek|biy?o\s*yararl))";
 
-    [GeneratedRegex(@"porsiyon[^0-9]{0,25}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
+    // "1 porsiyon [1 ölçek (75 cc = 30 g)]", "1 servis (4 ölçek, 100g)", "1 porsiyon (1 paket, 36g)": tek porsiyonu ölçeğiyle
+    // birlikte söyleyen cümle. Aşağıdaki kalıplar aradaki sayılara takılıp sonraki cümleye geçiyordu: "günde 2 porsiyon
+    // (80g)" 40 g'lık porsiyonu 80, "her ölçek 12,5 g" 100 g'lık gainer porsiyonunu 12,5 gösteriyordu.
+    [GeneratedRegex(
+        @"(?<![\d.,-])1\s*(?:porsiyon(?:unu?|u)?|servis(?:ini?|i)?)\s*[\[(:=]?\s*(?:\(?\s*[\d.,]+\s*(?:ölçek|paket|saşe|şase)[\s,()\[]*)?(?:\(?\s*\d+\s*(?:cc|ml)\s*=\s*)?(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount,
+        RegexOptions.IgnoreCase)]
+    private static partial Regex ServingBeyanRegex();
+
+    [GeneratedRegex(TekServis + @"porsiyon[^0-9]{0,25}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
     private static partial Regex ServingPortionRegex();
 
     [GeneratedRegex(@"ölçek[^0-9]{0,15}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
@@ -585,19 +530,8 @@ public static partial class ProductAttributeParser
     [GeneratedRegex(@"(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b[^a-zçğışöü]{0,10}ölçek", RegexOptions.IgnoreCase)]
     private static partial Regex ServingScoopReversedRegex();
 
-    [GeneratedRegex(@"servis[^0-9]{0,20}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
+    [GeneratedRegex(TekServis + @"servis[^0-9]{0,20}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
     private static partial Regex ServingServisRegex();
-
-    [GeneratedRegex(@"(?<value>\d+(?:[.,]\d+)?)\s*(?<unit>gram|gr|g|kg|mg|ml|lt|l|adet|tablet|kaps[uü]l|kaps|caps|softjel|[şs]ase)\b", RegexOptions.IgnoreCase)]
-    private static partial Regex SizeRegex();
-
-    private const string ParcaAdi = @"(?:adet|sachets?|[şs]a[şs]e|paket)";
-
-    [GeneratedRegex(
-        @"(?<!\d|[.,])(?<adet>\d{1,3})\s*" + ParcaAdi + @"?\s*(?<carpi>[x×*])\s*(?<gram>\d+(?:[.,]\d+)?)\s*(?:gram|gr|g)\b"
-        + @"|(?<gram>\d+(?:[.,]\d+)?)\s*(?:gram|gr|g)\b[^\d+]{0,45}?(?<carpi>[x×*])?\s*(?<adet>\d{1,3})\s*" + ParcaAdi + @"\b",
-        RegexOptions.IgnoreCase)]
-    private static partial Regex CokluPaketRegex();
 
     [GeneratedRegex(@"\(([^)]+)\)")]
     private static partial Regex ParenthesesRegex();

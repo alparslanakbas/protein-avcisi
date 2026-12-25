@@ -145,14 +145,11 @@ public class ProductDetailBackfillService(
                     // Kaynağın DOĞRUDAN beyan ettiği porsiyon bilgisi önce
                     // geliyor; metinden çıkarım yalnızca o yoksa devreye
                     // giriyor (türetilmiş değer, beyanı ezmemeli).
-                    product.ServingSizeGrams ??= details.ServingSizeGrams;
+                    // Açıklama metninde de geçiyor olabilir: "1 ölçek (30 g)".
+                    product.ServingSizeGrams ??= ProductAttributeParser.PorsiyonSec(
+                        product.Name, product.Size, product.ProteinPerServingGrams, product.Category,
+                        details.ServingSizeGrams, ProductAttributeParser.ExtractServingSizeGrams(details.Description));
                     product.ServingsPerPackage ??= details.ServingsPerPackage;
-
-                    // Açıklama metninde porsiyon büyüklüğü de geçiyor olabilir
-                    // ("1 ölçek (30 g)" gibi) — scraper yapısal bir değer
-                    // vermediyse buradan çıkarıyoruz.
-                    if (details.Description is not null)
-                        product.ServingSizeGrams ??= ProductAttributeParser.ExtractServingSizeGrams(details.Description);
 
                     // Sayfaya başarıyla bakıldı — tablo bulunmuş olsun olmasın
                     // damgalıyoruz ki bir daha sonsuza kadar denenmesin.

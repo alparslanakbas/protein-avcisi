@@ -1,9 +1,11 @@
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Text.Json.Serialization;
 using HtmlAgilityPack;
 using IndirimTakip.Core.Scraping;
+using IndirimTakip.Infrastructure.Deals;
 
 namespace IndirimTakip.Infrastructure.Scraping.Fellas;
 
@@ -131,7 +133,8 @@ public sealed partial class FellasScraper(HttpClient httpClient, ILogger<FellasS
             NutritionJson: nutritionJson,
             ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
             ServingSizeGrams: taban is null ? NutritionServingParser.Grams(bilgi) : null,
-            ServingsPerPackage: PorsiyonSayisi(bilgi));
+            ServingsPerPackage: PorsiyonSayisi(
+                bilgi, doc.DocumentNode.SelectSingleNode("//meta[@property='og:title']")?.GetAttributeValue("content", "")));
     }
 
     /// <summary>
@@ -145,16 +148,25 @@ public sealed partial class FellasScraper(HttpClient httpClient, ILogger<FellasS
     /// servis sayısı, servis başı fiyatı paketin tamamına eşitlerdi.
     /// Bu yüzden "yaklaşık N porsiyon" kalıbı açıkça aranıyor; cümlede yoksa
     /// (bar gibi tek porsiyonluk ürünlerde yok) null kalıyor.
+    ///
+    /// Cümle TEK paketi anlatıyor: "200g - 3'lü Paket" sayfasında da "1 paket (200 g) yaklaşık 7 porsiyondur" yazıyor.
+    /// Servis başı fiyat üç katı çıkıyordu; sayı adın gösterdiği paket adediyle çarpılıyor (25 Aralık 2026, 7 ürün).
     /// </remarks>
-    private static int? PorsiyonSayisi(string? bilgi)
+    private static int? PorsiyonSayisi(string? bilgi, string? ad)
     {
         if (string.IsNullOrWhiteSpace(bilgi))
             return null;
 
         var match = PorsiyonSayisiRegex().Match(bilgi);
-        return match.Success && int.TryParse(match.Groups[1].Value, out var adet) && adet is > 0 and <= 1000
-            ? adet
-            : null;
+        if (!match.Success || !int.TryParse(match.Groups["adet"].Value, out var adet) || adet is <= 0 or > 1000)
+            return null;
+
+        var toplam = DealsQueryService.ParsePackageGrams(ProductAttributeParser.ExtractSize(HtmlEntity.DeEntitize(ad ?? "")));
+        return match.Groups["paket"].Success
+            && decimal.Parse(match.Groups["paket"].Value, CultureInfo.InvariantCulture) is > 0 and var paket
+            && toplam > paket && toplam % paket == 0
+                ? adet * (int)(toplam.Value / paket)
+                : adet;
     }
 
     // Harf sınıfları AÇIK yazıldı, IgnoreCase'e bırakılmadı: .NET'in
@@ -162,7 +174,7 @@ public sealed partial class FellasScraper(HttpClient httpClient, ILogger<FellasS
     // "YAKLAŞIK" diye yazsaydı 'I' -> 'i' olup desendeki 'ı' ile
     // eşleşmezdi (bu depoda aynı hata daha önce kategori ve marka
     // eşleştirmesini bozdu, bkz. 15897c0 ve 15eb010).
-    [GeneratedRegex(@"yakla[şŞ][ıIiİ]k\s*(\d+)\s*porsiyon", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:\((?<paket>\d+)\s*gr?\)\s*)?yakla[şŞ][ıIiİ]k\s*(?<adet>\d+)\s*porsiyon", RegexOptions.IgnoreCase)]
     private static partial Regex PorsiyonSayisiRegex();
 
     // "Değerler 1 porsiyon (30 g) içindir" tutmuyor: sayıdan hemen sonra birim gelmeli.

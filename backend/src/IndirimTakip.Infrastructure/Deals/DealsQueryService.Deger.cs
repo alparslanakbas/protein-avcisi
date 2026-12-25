@@ -168,11 +168,8 @@ public partial class DealsQueryService
         return hesaplanan is null || (hesaplanan >= beyan * 0.75m && hesaplanan <= beyan * 1.33m) ? beyan : null;
     }
 
-    // Porsiyonun neredeyse tamamı protein olamaz: açıklamadaki "servisinde 24 gram protein" porsiyon sanılmış. Amino
-    // asitlerde olur, orada porsiyonun kendisi protein sayılıyor.
     private static bool PorsiyonInandirici(DegerAdayi aday) =>
-        aday.PorsiyonGrami is > 0
-        && (aday.Kategori == "amino-asitler" || aday.PorsiyonProteini is not { } protein || protein < aday.PorsiyonGrami * 0.92m);
+        Scraping.ProductAttributeParser.PorsiyonInandirici(aday.PorsiyonGrami, BoydanGram(aday), aday.PorsiyonProteini, aday.Kategori);
 
     // Paketteki toplam gram: önce boy, yoksa servis sayısı × porsiyon. ProteinOcean'da boy hiç gelmiyor ama ikisi de
     // markanın kendi verisi, çarpım tahmin değil.

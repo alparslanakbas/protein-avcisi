@@ -313,8 +313,9 @@ public class ScrapeIngestionService(
                     // Porsiyon: önce scraper'ın yapısal olarak verdiği değer
                     // (HIQ'nun besin tablosu — en güvenilir kaynak), o yoksa
                     // markanın açıklama metninden çıkarım.
-                    ServingSizeGrams = scraped.ServingSizeGrams
-                        ?? ProductAttributeParser.ExtractServingSizeGrams(scraped.Description),
+                    ServingSizeGrams = ProductAttributeParser.PorsiyonSec(
+                        scraped.Name, size, scraped.ProteinPerServingGrams, category,
+                        scraped.ServingSizeGrams, ProductAttributeParser.ExtractServingSizeGrams(scraped.Description)),
                     ServingsPerPackage = servingsPerPackage,
                     Description = scraped.Description,
                     NutritionJson = scraped.NutritionJson,
@@ -420,9 +421,17 @@ public class ScrapeIngestionService(
                 // (25 Aralık 2026'da besin tablosu olan 369 mağaza ürününde porsiyon yoktu).
                 if (!product.NutritionIsManual && product.NutritionSource is null)
                 {
-                    product.ServingSizeGrams = scraped.ServingSizeGrams
-                        ?? ProductAttributeParser.ExtractServingSizeGrams(product.Description)
-                        ?? product.ServingSizeGrams;
+                    var protein = scraped.NutritionJson is null ? product.ProteinPerServingGrams : scraped.ProteinPerServingGrams;
+                    var porsiyon = ProductAttributeParser.PorsiyonSec(
+                        product.Name, size, protein, product.Category,
+                        scraped.ServingSizeGrams, ProductAttributeParser.ExtractServingSizeGrams(product.Description), product.ServingSizeGrams);
+
+                    // Eldeki yanlış okunmuşsa ürün sayfası detay işinde bir kez daha okunuyor: Nois'in 900 g'lık whey'inde
+                    // porsiyon 24 g (proteinin kendisi) yazılmıştı, etikette 30 g duruyor.
+                    if (porsiyon is null && product.ServingSizeGrams is not null)
+                        product.NutritionCheckedAt = null;
+
+                    product.ServingSizeGrams = porsiyon;
                 }
 
                 // Sadece marka bu bilgiyi veriyorsa güncelle — vermeyen

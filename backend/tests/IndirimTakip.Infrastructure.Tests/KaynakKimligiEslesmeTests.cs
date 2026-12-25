@@ -120,6 +120,38 @@ public class KaynakKimligiEslesmeTests(KaynakKimligiVeritabani vt) : IClassFixtu
         Assert.Equal(5m, Assert.Single(await MarkaUrunleri("Porsiyon A")).ServingSizeGrams);
     }
 
+    // Eski okuyucunun porsiyon diye yazdığı paket ağırlığı, kaynak porsiyon vermese de taramada siliniyor ve ürün sayfası
+    // yeniden okunacaklar arasına dönüyor. Farklı ürünlerden oluşan setin de tek porsiyonu ve boyu yok.
+    [VeritabaniFact]
+    public async Task Paketle_tutmayan_porsiyon_ve_setin_porsiyonu_taramada_bosaliyor()
+    {
+        const string kreatin = "https://magaza.example/products/kreatin-255";
+        const string gainerSeti = "https://magaza.example/products/gainer-seti";
+        const string dogru = "https://magaza.example/products/kreatin-300";
+        await Kaydet("Porsiyon B", "Creatine 255 Gr", kreatin, null);
+        await Kaydet("Porsiyon B", "Mass Gainer 6000 gr + BCAA 480 gr Paketi", gainerSeti, null);
+        await Kaydet("Porsiyon B", "Creatine 300 Gr", dogru, null);
+        await using (var db = vt.Baglam())
+        {
+            await db.Products.Where(p => p.Url == kreatin).ExecuteUpdateAsync(s => s.SetProperty(p => p.ServingSizeGrams, 255m));
+            await db.Products.Where(p => p.Url == gainerSeti).ExecuteUpdateAsync(s => s.SetProperty(p => p.ServingSizeGrams, 12.5m));
+            await db.Products.Where(p => p.Url == dogru).ExecuteUpdateAsync(s => s.SetProperty(p => p.ServingSizeGrams, 3m));
+            await db.Products.Where(p => p.Url == kreatin || p.Url == dogru)
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.NutritionCheckedAt, DateTimeOffset.UtcNow.AddDays(-30)));
+        }
+
+        await Tara("Porsiyon B",
+            Urun("Creatine 255 Gr", kreatin, null),
+            Urun("Mass Gainer 6000 gr + BCAA 480 gr Paketi", gainerSeti, null),
+            Urun("Creatine 300 Gr", dogru, null));
+
+        var urunler = (await MarkaUrunleri("Porsiyon B")).OrderBy(p => p.Id).ToList();
+        Assert.Equal([null, null, 3m], urunler.Select(p => p.ServingSizeGrams));
+        Assert.Equal(["255 Gr", null, "300 Gr"], urunler.Select(p => p.Size));
+        Assert.Null(urunler[0].NutritionCheckedAt);
+        Assert.NotNull(urunler[2].NutritionCheckedAt);
+    }
+
     // Bayi marka alanını "TREC NUTRİTİON" yapınca ikinci bir marka açılmıştı. Ürün sonraki taramada asıl markaya
     // dönüyor; ürünsüz kalan kayıt marka listesinden (marka dizini, site haritası, karşılaştırmalar) düşüyor.
     [VeritabaniFact]

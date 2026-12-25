@@ -62,6 +62,21 @@ public class FellasNutritionTests
         Assert.Equal(10, d.ServingsPerPackage);
     }
 
+    // Çoklu paketin sayfasında da cümle tek paketi anlatıyor (25 Aralık 2026, gerçek başlıklar).
+    [Theory]
+    [InlineData("Glutensiz Yulaf Ezmesi 300g | Fellas Foods", 10)]
+    [InlineData("Glutensiz Yulaf Ezmesi 300g - 3&#39;lü Paket | Fellas Foods", 30)]
+    [InlineData("Glutensiz Yulaf Ezmesi (300 g) x 3 Adet | Fellas Foods", 30)]
+    [InlineData("Fellas Yulaf | Fellas Foods", 10)]
+    public async Task CokluPaketteServisPaketSayisiylaCarpiliyor(string baslik, int beklenen)
+    {
+        var html = CokPorsiyonlu.Replace("<html>", $"<html><head><meta property=\"og:title\" content=\"{baslik}\"></head>");
+        var d = await Scraper(html).FetchDetailsAsync("https://fellasfoods.com.tr/products/x");
+
+        Assert.Equal(beklenen, d.ServingsPerPackage);
+        Assert.Equal(30m, d.ServingSizeGrams);
+    }
+
     // ASIL TUZAK: cümle "Değerler 1 porsiyon…" diye başlıyor. Metindeki ilk
     // sayıyı alan genel bir okuyucu her üründe 1 servis derdi ve servis başı
     // fiyat paketin tamamına eşitlenirdi.
