@@ -11,11 +11,13 @@ public sealed class AffiliateOptions
     public Dictionary<string, string> TrackingCodes { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Takip parametresinin adı. SSN ve Hardline'ın ikisi de OpenCart'ın
-    /// ortaklık modülünü kullanıyor ve parametre orada "tracking".
-    /// Farklı bir altyapı kullanan bir marka eklenirse ayrıştırılabilir.
+    /// Takip parametresinin adı. Hardline mağazasını 23 Aralık 2026'da yeniledi, yeni ortaklık paneli
+    /// bağlantıyı "ref" ile veriyor. OpenCart'tan kalma "tracking" 25 Aralık'ta hâlâ sayılıyordu (panelin
+    /// sayacıyla ölçüldü), ama panelde artık geçmeyen bir ad haber verilmeden kapanabilir.
     /// </summary>
-    public string ParameterName { get; set; } = "tracking";
+    public string ParameterName { get; set; } = VarsayilanParametre;
+
+    internal const string VarsayilanParametre = "ref";
 
     /// <summary>
     /// ReklamAction (ReklamStore) ağındaki yayıncı kimliğimiz (aff_id). Boşsa ağ bağlantısı kurulmaz, bayi
@@ -61,13 +63,14 @@ public static class AffiliateLinkBuilder
         if (AgBaglantisi(url, options) is { } ag)
             return ag;
 
-        if (!HttpAdresi(url, out _))
+        if (!HttpAdresi(url, out var adres))
             return url;
 
         if (!string.IsNullOrWhiteSpace(brandName) && options.TrackingCodes is not null &&
-            options.TrackingCodes.TryGetValue(brandName, out var code) && !string.IsNullOrWhiteSpace(code))
+            options.TrackingCodes.TryGetValue(brandName, out var code) && !string.IsNullOrWhiteSpace(code) &&
+            KendiMagazasi(adres, brandName))
         {
-            url = ParametreEkle(url, string.IsNullOrWhiteSpace(options.ParameterName) ? "tracking" : options.ParameterName, code);
+            url = ParametreEkle(url, string.IsNullOrWhiteSpace(options.ParameterName) ? AffiliateOptions.VarsayilanParametre : options.ParameterName, code);
         }
 
         // Adres kendi kaynak etiketini taşıyorsa karışılmıyor: onun kaynağı bizim türümüzle yan yana yanlış okunurdu.
@@ -77,6 +80,13 @@ public static class AffiliateLinkBuilder
             url = ParametreEkle(url, ad, deger);
         return url;
     }
+
+    /// <summary>
+    /// Markanın kodu yalnız kendi mağazasında geçer. Önceden bayideki Hardline ürünlerine de ekleniyordu;
+    /// "ref" yaygın bir ad, başka bir mağaza onu kendi ortaklık kodu sanabilir.
+    /// </summary>
+    private static bool KendiMagazasi(Uri adres, string marka) =>
+        adres.Host.Contains(marka.Replace(" ", ""), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Sorgu parametresini ekler; adreste aynı adla bir parametre varsa dokunmaz (mağaza tarafında

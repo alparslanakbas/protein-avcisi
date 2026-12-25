@@ -21,13 +21,19 @@ public class AffiliateLinkBuilderTests
     [Fact]
     public void ProgramiOlanMarkadaTakipKoduEkleniyor()
     {
-        // Markanın kendi aracının ürettiği biçimin birebir aynısı:
-        // https://www.hardlinenutrition.com/meet-fit-paketi?tracking=...
+        // Markanın yeni panelinin (25 Aralık 2026) ürettiği biçim: https://www.hardlinenutrition.com/<ürün>?ref=...
         var url = AffiliateLinkBuilder.Apply(
             "https://www.hardlinenutrition.com/meet-fit-paketi", "Hardline", Options());
 
-        Assert.Equal($"https://www.hardlinenutrition.com/meet-fit-paketi?tracking={Code}&{Kaynak}", url);
+        Assert.Equal($"https://www.hardlinenutrition.com/meet-fit-paketi?ref={Code}&{Kaynak}", url);
     }
+
+    // Kod markanın kendi mağazasına ait; aynı markanın bayideki ürünü yalnız kaynak etiketi alıyor.
+    [Theory]
+    [InlineData("https://protein7.com/hardline-whey-3-matrix")]
+    [InlineData("https://proteinpazari.com.tr/hardline-whey-3-matrix-908-gr-cikolata")]
+    public void MarkaKoduBayiAdresineEklenmiyor(string original) =>
+        Assert.Equal($"{original}?{Kaynak}", AffiliateLinkBuilder.Apply(original, "Hardline", Options()));
 
     [Fact]
     public void ProgramiOlmayanMarkadaYalnizKaynakEkleniyor()
@@ -58,8 +64,8 @@ public class AffiliateLinkBuilderTests
     [Fact]
     public void MarkaAdiBuyukKucukHarfeDuyarsizEslesiyor()
     {
-        var url = AffiliateLinkBuilder.Apply("https://x.com/a", "hardline", Options());
-        Assert.Contains($"tracking={Code}", url);
+        var url = AffiliateLinkBuilder.Apply("https://www.hardlinenutrition.com/a", "hardline", Options());
+        Assert.Contains($"ref={Code}", url);
     }
 
     [Fact]
@@ -69,7 +75,7 @@ public class AffiliateLinkBuilderTests
         var url = AffiliateLinkBuilder.Apply(
             "https://www.hardlinenutrition.com/urun?renk=mavi", "Hardline", Options());
 
-        Assert.Equal($"https://www.hardlinenutrition.com/urun?renk=mavi&tracking={Code}&{Kaynak}", url);
+        Assert.Equal($"https://www.hardlinenutrition.com/urun?renk=mavi&ref={Code}&{Kaynak}", url);
     }
 
     [Fact]
@@ -79,13 +85,13 @@ public class AffiliateLinkBuilderTests
         var url = AffiliateLinkBuilder.Apply(
             "https://www.hardlinenutrition.com/urun#detay", "Hardline", Options());
 
-        Assert.Equal($"https://www.hardlinenutrition.com/urun?tracking={Code}&{Kaynak}#detay", url);
+        Assert.Equal($"https://www.hardlinenutrition.com/urun?ref={Code}&{Kaynak}#detay", url);
     }
 
     [Fact]
     public void AyniParametreZatenVarsaIkinciKezEklenmiyor()
     {
-        const string original = "https://www.hardlinenutrition.com/urun?tracking=baskabiri";
+        const string original = "https://www.hardlinenutrition.com/urun?ref=baskabiri";
         Assert.Equal($"{original}&{Kaynak}", AffiliateLinkBuilder.Apply(original, "Hardline", Options()));
     }
 
@@ -134,7 +140,7 @@ public class AffiliateLinkBuilderTests
         // Hardline'ın kendi kodu Supplementler'de geçmez; satış ağdan atfedilir.
         var url = AffiliateLinkBuilder.Apply("https://supplementler.com/urun/hardline-whey-3-matrix-908-gr-1", "Hardline", AgOptions());
         Assert.StartsWith("https://ad.reklm.com/aff_c?offer_id=60810&aff_id=12345&url=https%3A%2F%2Fsupplementler.com", url);
-        Assert.DoesNotContain("tracking", url);
+        Assert.DoesNotContain(Code, url);
     }
 
     [Fact]
@@ -151,7 +157,7 @@ public class AffiliateLinkBuilderTests
         const string original = "https://protein7.com/hardline-whey-3-matrix";
         Assert.Equal($"{original}?{Kaynak}", AffiliateLinkBuilder.Apply(original, "Scitec", AgOptions()));
         // Marka kodu kuralı eskisi gibi çalışıyor.
-        Assert.Equal($"https://www.hardlinenutrition.com/urun?tracking={Code}&{Kaynak}",
+        Assert.Equal($"https://www.hardlinenutrition.com/urun?ref={Code}&{Kaynak}",
             AffiliateLinkBuilder.Apply("https://www.hardlinenutrition.com/urun", "Hardline", AgOptions()));
     }
 
