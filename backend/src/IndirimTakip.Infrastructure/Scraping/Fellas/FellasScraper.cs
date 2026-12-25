@@ -112,18 +112,25 @@ public sealed partial class FellasScraper(HttpClient httpClient, ILogger<FellasS
         var doc = new HtmlDocument();
         doc.LoadHtml(html);
 
-        var nutritionJson = NutritionParser.BuildNutritionJson(
-            HtmlNutritionExtractor.FromRowElements(doc.DocumentNode, "//div[contains(@class,'nutrition-row')]"));
-
         var bilgi = doc.DocumentNode
             .SelectSingleNode("//*[contains(@class,'nutrition-info')]")?.InnerText;
         bilgi = bilgi is null ? null : HtmlEntity.DeEntitize(bilgi);
+
+        // "Değerler 100 g içindir" porsiyon beyanı değil, tablonun ölçüsü (cips, krema, fıstık ezmesi). Porsiyon sanılınca
+        // 50 g'lık cipste "100 g porsiyon, paketten 1 servis" yazıyordu (25 Aralık 2026, 13 ürün).
+        var yuzlukTablo = YuzlukTabloRegex().Match(bilgi ?? "");
+        var taban = yuzlukTablo.Success
+            ? yuzlukTablo.Groups[1].Value.StartsWith("m", StringComparison.OrdinalIgnoreCase) ? "100 ml" : "100 g"
+            : null;
+
+        var nutritionJson = NutritionParser.BuildNutritionJson(
+            HtmlNutritionExtractor.FromRowElements(doc.DocumentNode, "//div[contains(@class,'nutrition-row')]"), taban);
 
         return new ProductDetails(
             Description: null,
             NutritionJson: nutritionJson,
             ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
-            ServingSizeGrams: NutritionServingParser.Grams(bilgi),
+            ServingSizeGrams: taban is null ? NutritionServingParser.Grams(bilgi) : null,
             ServingsPerPackage: PorsiyonSayisi(bilgi));
     }
 
@@ -157,5 +164,9 @@ public sealed partial class FellasScraper(HttpClient httpClient, ILogger<FellasS
     // eşleştirmesini bozdu, bkz. 15897c0 ve 15eb010).
     [GeneratedRegex(@"yakla[şŞ][ıIiİ]k\s*(\d+)\s*porsiyon", RegexOptions.IgnoreCase)]
     private static partial Regex PorsiyonSayisiRegex();
+
+    // "Değerler 1 porsiyon (30 g) içindir" tutmuyor: sayıdan hemen sonra birim gelmeli.
+    [GeneratedRegex(@"de[ğĞ]erler\s+100\s*(gr?|ml)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex YuzlukTabloRegex();
 
 }

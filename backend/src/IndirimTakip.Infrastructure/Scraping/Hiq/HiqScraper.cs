@@ -86,30 +86,33 @@ public partial class HiqScraper(HttpClient httpClient, ILogger<HiqScraper>? logg
     // uydurmak yerine boş bırakmayı tercih ediyoruz.
     private static decimal? ExtractServingSizeGrams(string? bodyHtml)
     {
-        if (string.IsNullOrEmpty(bodyHtml))
+        var basliklar = DegerBasliklari(bodyHtml);
+        if (basliklar.Count == 0 || YuzGramTablosu(basliklar))
             return null;
 
-        var tableIndex = bodyHtml.IndexOf("nutrition-table", StringComparison.Ordinal);
-        if (tableIndex < 0)
-            return null;
-
-        var headerMatch = HeaderRowRegex().Match(bodyHtml[tableIndex..]);
-        if (!headerMatch.Success)
-            return null;
-
-        var headerCells = HeaderCellRegex().Matches(headerMatch.Value)
-            .Select(m => m.Groups[1].Value.Trim())
-            .ToList();
-
-        if (headerCells.Count < 2)
-            return null;
-
-        var gramMatch = ServingGramsRegex().Match(headerCells[^1]);
+        var gramMatch = ServingGramsRegex().Match(basliklar[^1]);
         if (!gramMatch.Success)
             return null;
 
         return decimal.Parse(gramMatch.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
     }
+
+    // Değer sütunlarının başlıkları ("100 g", "4 g"). "%RI" sütunu miktar değil, dışarıda.
+    private static List<string> DegerBasliklari(string? bodyHtml)
+    {
+        var tableIndex = bodyHtml?.IndexOf("nutrition-table", StringComparison.Ordinal) ?? -1;
+        if (tableIndex < 0)
+            return [];
+
+        return [.. HeaderCellRegex().Matches(HeaderRowRegex().Match(bodyHtml![tableIndex..]).Value)
+            .Skip(1)
+            .Select(m => m.Groups[1].Value.Trim())
+            .Where(baslik => !baslik.Contains('%'))];
+    }
+
+    // Tek değer sütunu "100 g" ise tablo porsiyon için yazılmamış (çikolata parçası, maltodekstrin): porsiyon beyanı yok.
+    private static bool YuzGramTablosu(List<string> basliklar) =>
+        basliklar is [var tek] && ServingGramsRegex().Match(tek) is { Success: true } gram && gram.Groups[1].Value == "100";
 
     [GeneratedRegex(@"<tr>\s*(<th>.*?</th>\s*){2,}</tr>", RegexOptions.Singleline)]
     private static partial Regex HeaderRowRegex();
@@ -135,7 +138,10 @@ public partial class HiqScraper(HttpClient httpClient, ILogger<HiqScraper>? logg
 
         var table = doc.DocumentNode.SelectSingleNode(
             "//table[contains(concat(' ', normalize-space(@class), ' '), ' nutrition-table ')]");
-        return table is null ? null : NutritionParser.BuildNutritionJson(HtmlNutritionExtractor.FromTables(table));
+        return table is null
+            ? null
+            : NutritionParser.BuildNutritionJson(
+                HtmlNutritionExtractor.FromTables(table), YuzGramTablosu(DegerBasliklari(bodyHtml)) ? "100 g" : null);
     }
 
     // Aynı besin değeri kutusunda "Açıklama"/"İçindekiler"/"Kullanım Talimatı"

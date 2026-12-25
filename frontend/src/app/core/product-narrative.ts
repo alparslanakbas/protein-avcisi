@@ -157,14 +157,24 @@ function nutritionParagraph(deal: Deal): string | null {
     return null;
   }
 
-  const entries = Object.entries(rows).filter(([k, v]) => k && v);
+  // Ölçü satırları besin değil. "Değerler: 100 g başına" tablonun porsiyon için yazılmadığını söylüyor; "25 g porsiyonda
+  // protein 80 g" cümlesi yanlıştı, 80 g 100 gramdaki miktar.
+  const taban = rows['Değerler'];
+  const porsiyon = rows['Porsiyon'];
+  const entries = Object.entries(rows).filter(([k, v]) => k && v && k !== 'Değerler' && k !== 'Porsiyon');
   if (entries.length === 0) return null;
 
   const listed = entries.slice(0, 6).map(([k, v]) => `${k.toLowerCase()} ${v}`);
-  const portion = deal.servingSizeGrams !== null ? `${deal.servingSizeGrams} g porsiyonda` : 'Porsiyon başına';
   const extra = entries.length > 6 ? ` Tabloda toplam ${entries.length} satır var.` : '';
 
-  return `${deal.brandName} etiketine göre ${portion} ${listed.join(', ')} bulunuyor.${extra}`;
+  let olcu: string;
+  if (taban) olcu = taban;
+  else if (deal.servingSizeGrams !== null) olcu = `${deal.servingSizeGrams} g porsiyonda`;
+  else if (porsiyon) olcu = `bir porsiyonda (${porsiyon})`;
+  // Kaynak değerlerin ne kadarı için yazıldığını söylemiyorsa cümle de söylemiyor.
+  else return `${deal.brandName} etiketinde ${listed.join(', ')} yazıyor.${extra}`;
+
+  return `${deal.brandName} etiketine göre ${olcu} ${listed.join(', ')} bulunuyor.${extra}`;
 }
 
 export function buildProductNarrative(deal: Deal, discountEventCount?: number): string[] {

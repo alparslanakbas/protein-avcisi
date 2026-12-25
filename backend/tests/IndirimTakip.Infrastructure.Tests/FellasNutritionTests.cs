@@ -74,6 +74,26 @@ public class FellasNutritionTests
         Assert.Null(d.ServingsPerPackage);
     }
 
+    // Nohut cipsi, krema ve fıstık ezmesi sayfalarının gerçek cümlesi (25 Aralık 2026): 100 g porsiyon değil, tablonun
+    // ölçüsü. Porsiyon sanılırsa 50 g'lık cipsten "1 servis" ve porsiyon başına 23 g protein çıkıyor.
+    [Fact]
+    public async Task YuzGramIcinYazilanTabloPorsiyonSayilmiyor()
+    {
+        var d = await Scraper("""
+            <html><body>
+              <p class="nutrition-info">Değerler 100 g içindir.</p>
+              <div class="nutrition-row nutrition-bold"><span>Toplam Yağ</span><span>12.0 g</span></div>
+              <div class="nutrition-row nutrition-bold"><span>Protein</span><span>23.0 g</span></div>
+            </body></html>
+            """).FetchDetailsAsync("https://fellasfoods.com.tr/products/nohut-cipsi");
+
+        Assert.Null(d.ServingSizeGrams);
+        Assert.Null(d.ProteinPerServingGrams);
+        var tablo = JsonSerializer.Deserialize<Dictionary<string, string>>(d.NutritionJson!)!;
+        Assert.Equal(["Değerler", "Toplam Yağ", "Protein"], tablo.Keys);
+        Assert.Equal("100 g başına", tablo["Değerler"]);
+    }
+
     // Çoklu paketler ve shaker gibi ürünlerde blok hiç basılmıyor — ölçüldü,
     // 12 üründe 4'ü böyle. Boş sonuç hata değil, uydurma veri üretilmiyor.
     [Fact]

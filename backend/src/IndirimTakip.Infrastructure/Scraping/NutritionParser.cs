@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using IndirimTakip.Infrastructure.Catalog;
 
 namespace IndirimTakip.Infrastructure.Scraping;
 
@@ -35,9 +36,15 @@ internal static class NutritionParser
     // Ham (etiket, değer) çiftlerinden normalize edilmiş bir besin tablosu
     // kurar. Anlamlı hiç satır yoksa null döner — boş bir tablo saklamak
     // yerine "veri yok" demeyi tercih ediyoruz.
-    public static string? BuildNutritionJson(IEnumerable<(string Label, string Value)> rows)
+    //
+    // `taban`: kaynak tabloyu porsiyon için değil "100 g içindir" diye yazmışsa o miktar ("100 g"). Tablonun ilk
+    // satırı oluyor ("Değerler: 100 g başına"), elle girişteki ve bottaki yazımla aynı.
+    public static string? BuildNutritionJson(IEnumerable<(string Label, string Value)> rows, string? taban = null)
     {
         var table = new Dictionary<string, string>();
+        if (taban is not null)
+            table[ManualProductDataService.TabanSatiri] = $"{taban} başına";
+        var bosTablo = table.Count;
 
         foreach (var (rawLabel, rawValue) in rows)
         {
@@ -58,11 +65,11 @@ internal static class NutritionParser
             table.TryAdd(label, value);
         }
 
-        return table.Count > 0 ? JsonSerializer.Serialize(table) : null;
+        return table.Count > bosTablo ? JsonSerializer.Serialize(table) : null;
     }
 
     // Normalize edilmiş tablodan porsiyon başı protein (gram) çeker.
-    // Bulunamazsa null — tahmin üretilmiyor.
+    // Bulunamazsa null — tahmin üretilmiyor. "100 g başına" tabloda porsiyon başı protein yok: oradaki sayı 100 gramın.
     public static decimal? ExtractProteinGrams(string? nutritionJson)
     {
         if (string.IsNullOrEmpty(nutritionJson))
@@ -78,7 +85,7 @@ internal static class NutritionParser
             return null;
         }
 
-        if (table is null)
+        if (table is null || table.ContainsKey(ManualProductDataService.TabanSatiri))
             return null;
 
         foreach (var (label, value) in table)

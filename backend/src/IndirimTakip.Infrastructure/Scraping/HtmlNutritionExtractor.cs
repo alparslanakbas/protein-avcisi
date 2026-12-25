@@ -19,6 +19,7 @@ internal static class HtmlNutritionExtractor
 
         foreach (var table in tables)
         {
+            var sondanKacinci = 1;
             foreach (var row in table.SelectNodes(".//tr") ?? Enumerable.Empty<HtmlNode>())
             {
                 var cells = row.SelectNodes("./td|./th");
@@ -27,14 +28,22 @@ internal static class HtmlNutritionExtractor
 
                 // Başlık satırı ("Bileşen | 100 g | 4 g" gibi) veri değil,
                 // sütunları etiketliyor — hepsi <th> olduğu için tanınıyor.
+                // "Bileşen | 100 g | 30 g | %RI" başlığında sondaki sütun günlük gereksinimin yüzdesi, miktar bir
+                // öncekinde: "Protein 40%" porsiyon başına 40 g protein diye okunuyordu (25 Aralık 2026).
                 if (cells[0].Name == "th")
+                {
+                    sondanKacinci = cells.Count > 2 && cells[^1].InnerText.Contains('%') ? 2 : 1;
+                    continue;
+                }
+
+                if (cells.Count <= sondanKacinci)
                     continue;
 
                 var label = HtmlEntity.DeEntitize(cells[0].InnerText).Trim();
                 // HIQ gibi markalarda tablo "Bileşen | 100 g | porsiyon"
                 // şeklinde 3 sütunlu — ortadaki 100g bazlı değer, SON sütun
                 // gerçek porsiyon başına değer. 2 sütunluysa zaten tek değer.
-                var value = HtmlEntity.DeEntitize(cells[^1].InnerText).Trim();
+                var value = HtmlEntity.DeEntitize(cells[^sondanKacinci].InnerText).Trim();
 
                 if (label.Length > 0 && value.Length > 0)
                     yield return (label, value);
