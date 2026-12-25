@@ -16,6 +16,7 @@ import { ComparisonService } from '../core/comparison.service';
 import { Deal } from '../core/deal.model';
 import { DealsService } from '../core/deals.service';
 import { displayName } from '../core/display-name';
+import { LatestRequest } from '../core/latest-request';
 import { PageMetaService, upsertJsonLdScript } from '../core/page-meta.service';
 import { PricePoint } from '../core/price-history.model';
 import { PriceHistoryService } from '../core/price-history.service';
@@ -28,7 +29,6 @@ import { showNotFound } from '../core/not-found-navigation';
 
 const CHART = { width: 640, height: 160, paddingY: 16 };
 const HISTORY_DAYS = 30;
-const SIMILAR_PRODUCTS_LIMIT = 4;
 const BEST_VALUE_LIMIT = 3;
 const CLOSEST_ALTERNATIVES_LIMIT = 2;
 
@@ -74,7 +74,10 @@ export class ProductReviewPage implements OnInit {
   });
   protected readonly points = signal<PricePoint[]>([]);
   protected readonly categoryStats = signal<CategoryPriceStats | null>(null);
-  protected readonly similarProducts = signal<Deal[]>([]);
+  // Aynı kategoride başka markalardan fiyatı en yakın üç ürün, en yakını başta. Sunucu seçiyor: kategorinin ilk birkaç
+  // ürünü arasından burada seçilince "en yakın" denen ürünün fiyatı ortancada %41 farklıydı (25 Aralık 2026).
+  private readonly alternatives = signal<Deal[]>([]);
+  private readonly alternativesRequest = new LatestRequest();
   // "Bu kategoride servis başı en uygun ürünler" mini-tablosu —
   // /api/best-value-per-serving zaten servis başı fiyata göre sıralı
   // döndürüyor (aynı hesaplayıcı sayfasının kullandığı uç nokta), burada
@@ -159,16 +162,24 @@ export class ProductReviewPage implements OnInit {
         this.setMeta(deal, this.points().length);
         this.loading.set(false);
 
+        this.alternatives.set([]);
+        this.alternativesRequest.run(
+          this.dealsService.getAlternatives(id).pipe(catchError(() => of([] as Deal[]))),
+          { next: (products) => this.alternatives.set(products) },
+        );
+
         this.bestValueInCategory.set([]);
         if (deal.category) {
           this.dealsService.getCategoryPriceStats(deal.category).subscribe((stats) => this.categoryStats.set(stats));
           this.dealsService
-            .getAllProducts({ categories: [deal.category], pageSize: SIMILAR_PRODUCTS_LIMIT + 1 })
-            .subscribe((result) => this.similarProducts.set(result.items.filter((d) => d.productId !== id).slice(0, SIMILAR_PRODUCTS_LIMIT)));
-          this.dealsService
             .getBestValuePerServing({ category: deal.category, pageSize: BEST_VALUE_LIMIT + 1 })
             .subscribe({
-              next: (result) => this.bestValueInCategory.set(result.items.filter((d) => d.productId !== id).slice(0, BEST_VALUE_LIMIT)),
+              // Listede aynı ürünün aromaları tek satır; bu sayfanın ürünü başka bir aromasıyla temsil ediliyor olabilir.
+              next: (result) => this.bestValueInCategory.set(
+                result.items
+                  .filter((d) => d.brandName !== deal.brandName || d.currentPrice !== deal.currentPrice)
+                  .slice(0, BEST_VALUE_LIMIT),
+              ),
               // Kategoride porsiyon verisi olan hiçbir ürün yoksa endpoint
               // 404 dönebilir — bölüm bu durumda sessizce görünmüyor,
               // ana içerik (fiyat/besin değeri) etkilenmiyor.
@@ -240,23 +251,15 @@ export class ProductReviewPage implements OnInit {
   // — ürünün kategorisi yok, ya da kategoride porsiyon verisi olan hiçbir
   // ürün yok — TAMAMEN İNCE bir sayfa yerine en azından FİYATA dayalı bir
   // karşılaştırma göstermek için (dış bir kod incelemesinde bulundu: "GI+
-  // incelemesinde hiçbir karşılaştırma bloğu çıkmıyor"). similarProducts
-  // zaten kategori bazlı çekiliyor (servis verisi şartı olmadan), burada
-  // sadece fiyata göre sıralanıp ilk 3'ü alınıyor.
+  // incelemesinde hiçbir karşılaştırma bloğu çıkmıyor"). Servis verisi
+  // istemeyen en yakın alternatifler, bu kez ucuzdan pahalıya.
   protected readonly priceFallbackProducts = computed(() =>
-    [...this.similarProducts()].sort((a, b) => a.currentPrice - b.currentPrice).slice(0, 3),
+    [...this.alternatives()].sort((a, b) => a.currentPrice - b.currentPrice),
   );
 
-  // Aynı kategorideki ürünler arasından mevcut ürüne FİYATÇA en yakın
-  // olanları — "en yakın alternatif" burada bilinçli olarak sadece
-  // sayısal bir yakınlık, öznel bir "benzer ürün" yorumu değil.
-  protected readonly closestAlternatives = computed(() => {
-    const current = this.deal();
-    if (!current) return [];
-    return [...this.similarProducts()]
-      .sort((a, b) => Math.abs(a.currentPrice - current.currentPrice) - Math.abs(b.currentPrice - current.currentPrice))
-      .slice(0, CLOSEST_ALTERNATIVES_LIMIT);
-  });
+  // "En yakın alternatif" bilinçli olarak sadece sayısal bir yakınlık,
+  // öznel bir "benzer ürün" yorumu değil.
+  protected readonly closestAlternatives = computed(() => this.alternatives().slice(0, CLOSEST_ALTERNATIVES_LIMIT));
 
   // Bir alternatifin mevcut ürüne göre farkını dürüst bir cümleyle özetliyor
   // — sadece ölçülebilir farklar (fiyat, indirim durumu, servis başı fiyat),

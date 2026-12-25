@@ -11,6 +11,7 @@ import { HomepageStats } from './homepage-stats.model';
 import { FiyatEndeksi } from './fiyat-endeksi';
 import { KampanyaOzeti, KampanyaSayilari } from './kampanya';
 import { FilterOptions, PagedResult } from './paged-result.model';
+import { PricePerGramItem } from './price-per-gram.model';
 import { ProductSparkline } from './product-sparkline.model';
 import { ValuePicks } from './value-pick.model';
 
@@ -87,6 +88,19 @@ export class DealsService {
     return this.http.get<Deal>(`${API_BASE_URL}/api/products/${id}`);
   }
 
+  // İnceleme sayfası: aynı kategoride, başka markalardan, fiyatı en yakın ürünler (marka başına bir tane).
+  getAlternatives(id: number): Observable<Deal[]> {
+    return this.http.get<Deal[]>(`${API_BASE_URL}/api/products/${id}/alternatives`);
+  }
+
+  // Takviye dozu sayfalarının tablosu: bir takviyenin bütün ürünleri, gram fiyatına göre.
+  getPricePerGram(category: string | null, terms: string[]): Observable<PricePerGramItem[]> {
+    let params = new HttpParams();
+    if (category) params = params.set('category', category);
+    for (const term of terms) params = params.append('search', term);
+    return this.http.get<PricePerGramItem[]>(`${API_BASE_URL}/api/price-per-gram`, { params });
+  }
+
   // Ana sayfadaki "canlı tarama şeridi" için — her sayfa yüklemesinde bir kez.
   getStats(): Observable<HomepageStats> {
     return this.http.get<HomepageStats>(`${API_BASE_URL}/api/stats`);
@@ -146,9 +160,9 @@ export class DealsService {
     return this.http.get<PagedResult<Deal>>(`${API_BASE_URL}/api/best-value-per-serving`, { params });
   }
 
-  // Hesaplayıcı tablosunun marka çipleri — genel /api/filters listesi
+  // Hesaplayıcı tablosunun marka süzgeci — genel /api/filters listesi
   // yanıltıcı olurdu: bir markanın o kategoride ürünü olsa bile porsiyon
-  // verisi yoksa çipe tıklandığında tablo boş gelirdi.
+  // verisi yoksa marka seçildiğinde tablo boş gelirdi.
   getBestValueBrands(category: string): Observable<string[]> {
     const params = new HttpParams().set('category', category);
     return this.http.get<string[]>(`${API_BASE_URL}/api/best-value-brands`, { params });

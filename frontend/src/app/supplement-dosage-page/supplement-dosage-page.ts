@@ -3,27 +3,17 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { BrandFilter } from '../brand-filter/brand-filter';
 import { ComparisonService } from '../core/comparison.service';
-import { Deal } from '../core/deal.model';
 import { DealsService } from '../core/deals.service';
 import { displayName } from '../core/display-name';
+import { dosageRows, examplePairs } from '../core/dosage-rows';
+import { LatestRequest } from '../core/latest-request';
 import { PageMetaService, upsertJsonLdScript } from '../core/page-meta.service';
+import { PricePerGramItem } from '../core/price-per-gram.model';
 import { slugify } from '../core/slugify';
 import { SupplementDosage, findSupplementDosage } from '../core/supplement-dosages';
 import { SiteHeader } from '../site-header/site-header';
-
-interface DosageProduct {
-  deal: Deal;
-  totalGrams: number;
-  daysSupply: number;
-  costPerDay: number;
-}
-
-interface ExamplePair {
-  a: Deal;
-  b: Deal;
-  slug: string;
-}
 
 // Ana sayfa/protein hesaplayıcısındaki aynı desen — tablo satır listesi
 // olduğu için 12 makul bir sayfa boyutu.
@@ -42,7 +32,7 @@ const SEARCH_DEBOUNCE_MS = 350;
 // yapılıyor: seçilen paket kaç gün yeter, günlük maliyeti ne kadar.
 @Component({
   selector: 'app-supplement-dosage-page',
-  imports: [DecimalPipe, FormsModule, RouterLink, SiteHeader],
+  imports: [BrandFilter, DecimalPipe, FormsModule, RouterLink, SiteHeader],
   templateUrl: './supplement-dosage-page.html',
 })
 export class SupplementDosagePage implements OnInit {
@@ -58,57 +48,37 @@ export class SupplementDosagePage implements OnInit {
   protected readonly dailyGrams = signal<number>(0);
   protected readonly loading = signal(true);
   protected readonly loadError = signal(false);
-  private readonly products = signal<Deal[]>([]);
+  private readonly products = signal<PricePerGramItem[]>([]);
+  private readonly productsRequest = new LatestRequest();
 
-  // Protein hesaplayıcısındaki aynı desen — kategori zaten tek bir istekte
-  // (≤100 ürün) tamamen çekildiği için arama/marka filtresi CLIENT-SIDE
-  // yapılıyor, ekstra bir ağ isteği gerekmiyor. Sayfalama da öyle (dailyGrams
-  // değişince maliyet/sıralama anında yeniden hesaplanıyor, sunucuya gitmeden).
+  // Takviyenin bütün ürünleri tek istekte geliyor (kreatinde ~300 küçük
+  // satır), bu yüzden arama/marka filtresi ve sayfalama CLIENT-SIDE: doz
+  // değişince maliyet anında yeniden hesaplanıyor, sunucuya gitmeden.
   protected readonly searchQuery = signal('');
   protected readonly selectedBrands = signal<Set<string>>(new Set());
   protected readonly currentPage = signal(1);
   private searchDebounceHandle: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly availableBrands = computed(() =>
-    [...new Set(this.products().map((p) => p.brandName))].sort(),
+    [...new Set(this.products().map((p) => p.brandName))].sort((a, b) => a.localeCompare(b, 'tr')),
   );
 
   protected readonly hasActiveFilters = computed(
     () => this.searchQuery().trim().length > 0 || this.selectedBrands().size > 0,
   );
 
-  // Örnek karşılaştırma çiftleri — aynı kategoriden, sayfa yüklenince BİR
-  // KEZ rastgele seçiliyor (loadProducts'ta), sonraki her render'da aynı
-  // kalıyor. "Alakalı" şartı zaten sağlanıyor çünkü products() bu sayfanın
-  // kategorisine scope'lu.
-  protected readonly examplePairs = signal<ExamplePair[]>([]);
+  // Sayfanın önerdiği dozla kuruluyor, kullanıcının seçtiğiyle değil: doz
+  // değişince örnekler yerinden oynamasın.
+  protected readonly examplePairs = computed(() =>
+    examplePairs(this.products(), this.config()?.defaultDailyGrams ?? 0).map((items) => ({
+      items,
+      slug: ComparisonService.pairSlug(items[0].productId, items[1].productId),
+    })),
+  );
 
-  // Seçilen günlük doza göre: her ürün kaç gün yeter, günlük maliyeti ne.
-  // Yalnızca paket gramajı BİLİNEN ürünler listeleniyor — bilinmeyen için
-  // tahmin yürütmüyoruz. Arama/marka filtresi burada, sıralamadan ÖNCE
-  // uygulanıyor.
-  protected readonly dosageProducts = computed<DosageProduct[]>(() => {
-    const grams = this.dailyGrams();
-    if (!grams || grams <= 0) return [];
-
-    const query = this.searchQuery().trim().toLowerCase();
-    const brands = this.selectedBrands();
-
-    return this.products()
-      .filter((deal) => !query || deal.productName.toLowerCase().includes(query))
-      .filter((deal) => brands.size === 0 || brands.has(deal.brandName))
-      .map((deal) => {
-        const totalGrams = this.packageGrams(deal);
-        if (!totalGrams) return null;
-
-        const daysSupply = totalGrams / grams;
-        if (daysSupply < 1) return null;
-
-        return { deal, totalGrams, daysSupply, costPerDay: deal.currentPrice / daysSupply };
-      })
-      .filter((x): x is DosageProduct => x !== null)
-      .sort((a, b) => a.costPerDay - b.costPerDay);
-  });
+  protected readonly dosageProducts = computed(() =>
+    dosageRows(this.products(), this.dailyGrams(), this.searchQuery(), this.selectedBrands()),
+  );
 
   protected readonly totalPages = computed(() => Math.max(1, Math.ceil(this.dosageProducts().length / PAGE_SIZE)));
 
@@ -130,10 +100,8 @@ export class SupplementDosagePage implements OnInit {
     this.searchDebounceHandle = setTimeout(() => this.currentPage.set(1), SEARCH_DEBOUNCE_MS);
   }
 
-  protected toggleBrand(brand: string): void {
-    const current = new Set(this.selectedBrands());
-    current.has(brand) ? current.delete(brand) : current.add(brand);
-    this.selectedBrands.set(current);
+  protected onBrandsChange(brands: Set<string>): void {
+    this.selectedBrands.set(brands);
     this.currentPage.set(1);
   }
 
@@ -148,37 +116,8 @@ export class SupplementDosagePage implements OnInit {
     this.currentPage.set(page);
   }
 
-  protected productLink(deal: Deal): string[] {
-    return ['/urun', String(deal.productId), slugify(deal.productName)];
-  }
-
-  // Paketteki toplam gram. İki kaynak var:
-  // (1) Size alanı ("300 Gr" / "2 Kg") — üç markada bu geliyor;
-  // (2) paket servis sayısı × servis gramajı — ProteinOcean'da Size hiç
-  //     gelmiyor ama ikisi de markanın kendi verisinden geldiği için bu
-  //     çarpım türetilmiş bir tahmin değil.
-  // Bu ikinci yol olmadan ProteinOcean ürünleri tabloya hiç giremiyordu —
-  // protein tozu tablosunda çözülen aynı sorun (bkz. CalculateServings).
-  private packageGrams(deal: Deal): number | null {
-    const fromSize = this.parsePackageGrams(deal.size);
-    if (fromSize) return fromSize;
-
-    if (deal.servingsPerPackage && deal.servingsPerPackage > 0 && deal.servingSizeGrams && deal.servingSizeGrams > 0) {
-      return deal.servingsPerPackage * deal.servingSizeGrams;
-    }
-
-    return null;
-  }
-
-  private parsePackageGrams(size: string | null): number | null {
-    if (!size) return null;
-    const match = /^(\d+(?:[.,]\d+)?)\s*(Gr|Kg)$/i.exec(size.trim());
-    if (!match) return null;
-
-    const value = Number(match[1].replace(',', '.'));
-    if (!value) return null;
-
-    return match[2].toLowerCase() === 'kg' ? value * 1000 : value;
+  protected productLink(product: PricePerGramItem): string[] {
+    return ['/urun', String(product.productId), slugify(product.productName)];
   }
 
   ngOnInit(): void {
@@ -226,42 +165,16 @@ export class SupplementDosagePage implements OnInit {
     this.loading.set(true);
     this.loadError.set(false);
 
-    this.dealsService
-      // expandSynonyms: false — "alanine" araması, o kelime amino-asitler
-      // kategorisinin anahtar kelimelerinden biri olduğu için kategorinin
-      // TAMAMINI getiriyordu (arginin ürünleri beta-alanine sayfasında
-      // listeleniyordu). Burada tam da o tek bileşeni arıyoruz.
-      .getAllProducts({
-        categories: config.category ? [config.category] : [],
-        search: config.searchTerm ?? undefined,
-        pageSize: 100,
-        expandSynonyms: false,
-      })
-      .subscribe({
-        next: (result) => {
-          this.products.set(result.items);
-          this.examplePairs.set(this.pickExamplePairs(result.items));
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loadError.set(true);
-          this.loading.set(false);
-        },
-      });
-  }
-
-  // 3 rastgele, birbirinden farklı ürün çifti — hepsi aynı kategoriden
-  // olduğu için zaten "alakalı". Fisher-Yates'e gerek yok, sadece birkaç
-  // çift seçtiğimiz için basit bir rastgele karıştırma yeterli.
-  private pickExamplePairs(list: Deal[]): ExamplePair[] {
-    if (list.length < 2) return [];
-
-    const shuffled = [...list].sort(() => Math.random() - 0.5);
-    const pairs: ExamplePair[] = [];
-    for (let i = 0; i + 1 < shuffled.length && pairs.length < 3; i += 2) {
-      const [a, b] = [shuffled[i], shuffled[i + 1]];
-      pairs.push({ a, b, slug: ComparisonService.pairSlug(a.productId, b.productId) });
-    }
-    return pairs;
+    // Bir doz sayfasından diğerine geçilince geç gelen eski yanıt yenisinin üstüne yazmasın.
+    this.productsRequest.run(this.dealsService.getPricePerGram(config.category, config.searchTerms), {
+      next: (products) => {
+        this.products.set(products);
+        this.loading.set(false);
+      },
+      error: () => {
+        this.loadError.set(true);
+        this.loading.set(false);
+      },
+    });
   }
 }

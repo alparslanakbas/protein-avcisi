@@ -181,7 +181,20 @@ internal static class DealsEndpoints
             return Results.Ok(sayilar);
         }).CacheOutput(cachePolicy);
 
-        // Hesaplayıcı tablosundaki marka çipleri — yalnızca o kategoride servis
+        // Takviye dozu sayfalarının tablosu: bir takviyenin bütün ürünleri gram fiyatına göre. Dozu, aramayı ve marka
+        // süzgecini sayfa uyguluyor; bu yüzden liste sayfalanmadan, küçük satırlarla dönüyor.
+        app.MapGet("/api/price-per-gram", async (
+            string? category, string[]? search, DealsQueryService deals, CancellationToken ct) =>
+        {
+            var terimler = EndpointHelpers.NormalizeSearchTerms(search);
+            // Kategori kapalı listeden (uydurma değer önbellekte ayrı girdi açmasın); ikisi de yoksa katalogun tamamı dönerdi.
+            if (category is null ? terimler.Length == 0 : !ProductAttributeParser.CategorySlugs.Contains(category))
+                return Results.BadRequest(new { message = "Geçerli bir category ya da search parametresi gerekli." });
+
+            return Results.Ok(await deals.GetPricePerGramAsync(category, terimler, ct));
+        }).CacheOutput(cachePolicy);
+
+        // Hesaplayıcı tablosundaki marka süzgeci — yalnızca o kategoride servis
         // başı fiyatı hesaplanabilen ürünü olan markalar.
         app.MapGet("/api/best-value-brands", async (string? category, DealsQueryService deals, CancellationToken ct) =>
         {
@@ -245,6 +258,13 @@ internal static class DealsEndpoints
         {
             var result = await deals.GetProductByIdAsync(id, cancellationToken: ct);
             return result is null ? Results.NotFound() : Results.Ok(result);
+        }).CacheOutput(cachePolicy);
+
+        // İnceleme sayfasının "Fiyatça En Yakın Alternatifler" bölümü.
+        app.MapGet("/api/products/{id:int}/alternatives", async (int id, DealsQueryService deals, CancellationToken ct) =>
+        {
+            var result = await deals.GetAlternativesAsync(id, ct);
+            return Results.Ok(result.Select(VitrinIcin).ToList());
         }).CacheOutput(cachePolicy);
 
         // sitemap.xml üretimi için — asıl XML frontend'in SSR sunucusunda kuruluyor

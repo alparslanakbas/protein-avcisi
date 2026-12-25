@@ -15,6 +15,42 @@ public class ValuePickRankerTests
     private static List<string> Adlar(ValuePickRanking sonuc) =>
         sonuc.Picks.Select(p => p.Candidate.ProductName).ToList();
 
+    // Adlar 25 Aralık 2026'da servis ve gram fiyatı tablolarının başına çıkan ya da haksız yere elenen ürünler.
+    [Theory]
+    [InlineData("protein-tozu", "Xpro BCAA 8800 Powder 450 g, 30 Porsiyon", "Xpro Nutrition", true)]
+    [InlineData("protein-tozu", "Hardline BCAA Matrix 630 gr | BCAA 4:1:1, Glutamin ve Whey Protein", "Hardline", true)]
+    [InlineData("protein-tozu", "CLEAN POWDERS PROTEIN SPREAD 350 GR", "Clean Powders", true)]
+    [InlineData("protein-tozu", "Protein Layer Karamel & Yerfıstığı / 18 x 50 Gr.", "Multipower", true)]
+    [InlineData("protein-tozu", "Prime Nutrition Whey Protein 990 gram Cookie & Ice Cream", "Prime Nutrition", false)]
+    [InlineData("protein-tozu", "Nois Whey Rex 900G Protein Tozu - Beyaz Çikolatalı Kurabiye", "Nois Nutrition", false)]
+    // Marka adındaki "protein" karışım kuralına takılmamalı.
+    [InlineData("kreatin", "Protein Ocean Creatine Monohydrate 1000 g", "ProteinOcean", false)]
+    [InlineData("kreatin", "Bigjoy EAA+Glutamine+Creatine 480g", "BigJoy", true)]
+    [InlineData("vitamin", "HARDLİNE COLLAGEN SPORTS 320 GR", "Hardline", false)]
+    [InlineData(null, "HARDLİNE COLLAGEN SPORTS 320 GR", "Hardline", false)]
+    public void KategorideDuranBaskaUrunuTaniyor(string? kategori, string ad, string marka, bool beklenen)
+    {
+        Assert.Equal(beklenen, ValuePickRanker.IsOtherProduct(kategori, ad, marka));
+    }
+
+    [Theory]
+    [InlineData("GOLD %100 Whey Protein Tozu 1000 g + BCAA 500 g", true)]
+    [InlineData("SSN Command Quadro Whey 1780 Gr 70 Şase MIX Çikolata-Çilek ( 40 x 1 box - 15 x 2 Doypacks) Kombinasyon", true)]
+    [InlineData("Whey + Amino Protein Tozu 2340 gr + BCAA 2:1:1 480 gr Paketi", true)]
+    [InlineData("West Nutrition Whey Amino Paket 2", true)]
+    [InlineData("SSN Hellfire Pre Workout 300g Kombo Paket ( 5 x  SSN Hellfire Ahududu Limon Aromalı  )", true)]
+    [InlineData("GRENADE WHEY PROTEİN 2000 GR HEDİYELİ PAKET", false)]
+    [InlineData("PROTEİN BAR 36'LI PAKET", false)]
+    [InlineData("BİG JOY BİG WHEY GO 30 GR - 78 PAKET", false)]
+    [InlineData("Buster Preworkout L-Arjinin & Beta- Alanin 22.4 gram Tek Paket Servis", false)]
+    // Adında artı geçen tek ürünler.
+    [InlineData("Whey + Amino Protein Tozu 3750 gram 125 Servis", false)]
+    [InlineData("Animal Joy Whey + Egg White Complex Protein Tozu 450 Gr Karamel", false)]
+    public void SetiTekUrundenAyiriyor(string ad, bool beklenen)
+    {
+        Assert.Equal(beklenen, ValuePickRanker.IsBundle(ad));
+    }
+
     // Marka karşılaştırması Eligible'ı kullanıyor: Rank'in uygun sayısıyla aynı listeyi,
     // kilogram fiyatına göre artan sırada vermeli.
     [Fact]

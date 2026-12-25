@@ -124,8 +124,8 @@ public static partial class ValuePickRanker
             .Where(c => c.InStock != false && c.Price > 0)
             .Select(c => (Aday: c, Gram: DealsQueryService.ParsePackageGrams(c.Size)))
             .Where(x => x.Gram is decimal gram && gram >= kural.MinGram && gram <= kural.MaxGram)
-            .Select(x => (x.Aday, x.Gram, Ad: DealsQueryService.NormalizeSearchText(x.Aday.ProductName)))
-            .Where(x => !PaketMi(x.Aday.ProductName, x.Ad))
+            .Select(x => (x.Aday, x.Gram, Ad: SadeAd(x.Aday.ProductName, x.Aday.BrandName)))
+            .Where(x => !IsBundle(x.Aday.ProductName))
             .Where(x => kural.FarkliUrun is null || !kural.FarkliUrun.IsMatch(x.Ad))
             .Where(x => tureUyar(x.Ad))
             .Select(x => new RankedValuePick(x.Aday, Math.Round(x.Aday.Price / x.Gram!.Value * 1000m, 2)))
@@ -136,16 +136,42 @@ public static partial class ValuePickRanker
             .ToList();
     }
 
-    // Çok ürünlü setler: "... Paketi" / "... Seti" (BundleProductFilter) ve
-    // "Mass Gainer 3000 G + Creatine" gibi artıyla birleştirilmiş adlar.
-    private static bool PaketMi(string hamAd, string normalAd) =>
-        Scraping.BundleProductFilter.IsBundle(hamAd) || normalAd.Contains(" + ", StringComparison.Ordinal);
+    /// <summary>
+    /// Bu kategoride duran ama başka bir ürün: protein tozları arasındaki kolajen, kreatinler arasındaki karışım.
+    /// Servis ve gram fiyatı tabloları da bunları dışarıda bırakıyor (DealsQueryService.Deger.cs).
+    /// </summary>
+    public static bool IsOtherProduct(string? category, string productName, string? brandName) =>
+        category is not null
+        && Kurallar.GetValueOrDefault(category)?.FarkliUrun is { } farkliUrun
+        && farkliUrun.IsMatch(SadeAd(productName, brandName));
+
+    /// <summary>
+    /// Çok ürünlü set: "... Paketi" / "... Seti" (BundleProductFilter), "... Kombinasyonu", "Whey Protein Paket 2" ve
+    /// "Mass Gainer 3000 G + Creatine" gibi artıyla birleştirilmiş adlar.
+    /// </summary>
+    public static bool IsBundle(string productName) =>
+        Scraping.BundleProductFilter.IsBundle(productName)
+        || SetRegex().IsMatch(DealsQueryService.NormalizeSearchText(productName));
+
+    /// <summary>Kategoride inandırıcı en büyük paket; üstü birim hatası ("3000 Kg").</summary>
+    public static decimal MaxGrams(string? category) =>
+        Kurallar.GetValueOrDefault(category ?? "", VarsayilanKural).MaxGram;
+
+    // Marka adı kuralı yanıltmasın: "Protein Ocean Creatine" bir protein karışımı değil.
+    private static string SadeAd(string ad, string? marka) =>
+        DealsQueryService.NormalizeSearchText(Scraping.ProductAttributeParser.StripBrandName(ad, marka));
 
     private static bool GainerMi(string ad) => GainerRegex().IsMatch(ad) && !SafKarbonhidratRegex().IsMatch(ad);
 
+    // Artı işareti seti gösteriyor; iki karışım tozu ise tek ürün: "Whey + Amino Protein Tozu", "Whey + Egg White
+    // Complex". Ek almamış "paket" de set, ama önünde sayı ya da "tek", "36'lı", "hediyeli" varsa ürünün kendisi.
+    [GeneratedRegex(@"kombinasyon|(?<!\bwhey) \+ | \+ (?!amino\b|egg white)|(?<!\btek |\d ?|l[iuü] )\bpaket\b")]
+    private static partial Regex SetRegex();
+
     // Protein tozu kategorisine düşmüş başka ürünler (canlı adaylarda
     // görülenler): kreatin, pirinç unu, gainer, kolajen, puding, pankek/waffle
-    // karışımı, çorba, öğün tozu, recovery karışımı.
+    // karışımı, çorba, öğün tozu, recovery karışımı, BCAA ve glutamin, fıstık
+    // ezmesi, cips, gofret ve bar.
     // AROMA ADLARI BİLEREK YOK: "Cookies & Cream", "Brownie", "Bebe Bisküvisi",
     // "Birthday Cake" protein tozlarının aroması; bunları aramak gerçek
     // ürünleri silerdi. Aynı biçimdeki atıştırmalıklar (kurabiye 330 g,
@@ -154,13 +180,12 @@ public static partial class ValuePickRanker
     // silerdi. Kolajen tam bir protein değil; kas için önerilen listede yeri yok.
     // Desenler NormalizeSearchText'ten geçmiş ada uygulanıyor: noktasız ı
     // "i"ye katlanmış hâlde ("Pirinç Kreması" -> "pirinç kremasi").
-    [GeneratedRegex(@"creatine|kreatin|cream of rice|pirinç kremasi|pirinc kremasi|gainer|\bmass\b|karbonhidrat tozu|kolajen|collagen|granola|makarna|pudd?ing|pancake|pankek|waffle|çorba|corba|\bmeal\b|öğün tozu|ogun tozu|recovery")]
+    [GeneratedRegex(@"creatine|kreatin|cream of rice|pirinç kremasi|pirinc kremasi|gainer|\bmass\b|karbonhidrat tozu|kolajen|collagen|granola|makarna|pudd?ing|pancake|pankek|waffle|çorba|corba|\bmeal\b|öğün tozu|ogun tozu|recovery|\bbcaa\b|\beaa\b|glutamin|karnitin|carnitin|hyaluronic|spread|\bchips\b|\bcips\b|\bpuff\b|protein wafer|protein(?:li)? gofret|protein (?:layer|delight|crunchy)|atiştirmalik")]
     private static partial Regex ProteinTozuOlmayanRegex();
 
     // Kreatin monohidrat önerisi için karışımlar dışarıda: gainer/protein +
     // kreatin, "Crea Carb", "Kreatin Glutamin Taurin", "Creatine ... Amino
-    // Asit". Marka adının içindeki "protein" ("Proteinocean Creatine") kelime
-    // sınırı sayesinde eşleşmiyor.
+    // Asit".
     [GeneratedRegex(@"gainer|\bmass\b|\bwhey\b|\bprotein\b|karbonhidrat|\bcarb\b|glutamin|taurin|bcaa|amino|arginin|arjinin")]
     private static partial Regex KreatinKarisimiRegex();
 

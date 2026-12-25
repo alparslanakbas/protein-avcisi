@@ -254,7 +254,7 @@ public sealed class UrunListesiVeritabani : IAsyncLifetime
 /// ne derleme ne bellek içi test onları görebilir. Asıl kontrol sayfalama:
 /// bütün sayfalar dolaşılınca her ürün TAM BİR KEZ gelmeli.
 /// </summary>
-public class UrunListesiVeritabaniTests(UrunListesiVeritabani veri) : IClassFixture<UrunListesiVeritabani>
+public partial class UrunListesiVeritabaniTests(UrunListesiVeritabani veri) : IClassFixture<UrunListesiVeritabani>
 {
     private static readonly string?[] Siralamalar =
         [null, "name_asc", "name_desc", "price_asc", "price_desc", "newest", "oldest"];

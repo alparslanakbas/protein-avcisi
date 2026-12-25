@@ -282,11 +282,11 @@
         </div>
       } @else {
         <!-- Ne servis başı ne fiyat bazlı bir karşılaştırma çıkarılabiliyor
-             (kategori yok ya da kategoride başka ürün yok) — sessizce
+             (kategori yok ya da kategoride başka markanın ürünü yok) — sessizce
              bölümü kaldırmak yerine dürüst bir not (kullanıcı isteğiyle
              kurulan "eksik veri sessizce gizlenmez" ilkesiyle tutarlı). -->
         <p class="mt-[45px] text-sm text-[var(--noc-neutral-500)]">
-          Bu kategoride karşılaştıracak başka ürün takip etmiyoruz.
+          Bu kategoride başka bir markadan karşılaştıracak ürün takip etmiyoruz.
         </p>
       }
 
@@ -294,6 +294,9 @@
            öznel "daha iyi" yorumu yok. -->
       @if (closestAlternatives().length > 0) {
         <h2 class="mt-[45px] text-[20px] font-medium">Fiyatça En Yakın Alternatifler</h2>
+        <p class="mt-1 text-sm text-[var(--noc-neutral-300)]">
+          {{ categoryLabel(d.category) }} kategorisinde başka markalardan, fiyatı bu ürüne en yakın olanlar.
+        </p>
         <div class="mt-3 grid gap-3 sm:grid-cols-2">
           @for (item of closestAlternatives(); track item.productId) {
             <div class="flex items-center gap-3 rounded-[14px] bg-[var(--noc-card)] p-4 shadow-[var(--noc-shadow-sm)]">

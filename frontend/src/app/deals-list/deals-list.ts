@@ -6,7 +6,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 
 import { LatestRequest } from '../core/latest-request';
-import { filterSelectValue, readFilterSelection } from '../core/filter-select';
+import { filterSelectValue, readFilterSelection, tekSecimEtiketi } from '../core/filter-select';
 import { buildProductJsonLdDescription } from '../core/product-facts';
 import { ArticleSummary } from '../core/article.model';
 import { ArticlesService } from '../core/articles.service';
@@ -50,17 +50,6 @@ const DEFAULT_VIEW_MODE: ViewMode = 'store';
 const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
 const PAGE_SIZE = 24;
 const SEARCH_DEBOUNCE_MS = 350;
-
-function tekSecimEtiketi(
-  secilenler: Set<string>,
-  tekil: (ad: string) => string,
-  cogul: (adet: number) => string,
-): string {
-  const [ilk] = secilenler;
-  return secilenler.size === 1 ? tekil(ilk) : cogul(secilenler.size);
-}
-
-
 
 // Hero kartındaki küçük fiyat grafiği — product-modal'ın tam boyutlu
 // grafiğinden çok daha küçük, kendi ölçüleri (Nocturne referansı: 280×90).

@@ -21,11 +21,11 @@ export interface SupplementDosage {
   // NULL olabilir: bazı ürünlerin (ör. betain) kategorisi hiç
   // atanmamış — orada yalnızca arama terimiyle filtreleniyor.
   category: string | null;
-  // NULL olabilir: kategori zaten tam olarak istenen ürün grubuysa (kreatin
-  // gibi) arama terimi eklemek işe yaramıyor, TERSİNE daraltıyor —
-  // "creatine" araması Hardline'ın "Kreatin Mikronize" ürünlerini
-  // yakalamıyordu ve tablo iki markaya düşüyordu.
-  searchTerm: string | null;
+  // Ürün adında en az biri geçmeli. Boş olabilir: kategori zaten tam olarak
+  // istenen ürün grubuysa (kreatin gibi) arama terimi eklemek işe
+  // yaramıyor, TERSİNE daraltıyor — "creatine" araması Hardline'ın "Kreatin
+  // Mikronize" ürünlerini yakalamıyordu ve tablo iki markaya düşüyordu.
+  searchTerms: string[];
   // İlgili rehber yazısı (varsa) — iç linkleme.
   guideSlug?: string;
   guideLabel?: string;
@@ -49,7 +49,7 @@ export const SUPPLEMENT_DOSAGES: SupplementDosage[] = [
     category: 'kreatin',
     // Kategori zaten tam olarak kreatin ürünleri — arama terimi eklemek
     // Türkçe yazımlı ("Kreatin Mikronize") ürünleri dışarıda bırakıyordu.
-    searchTerm: null,
+    searchTerms: [],
     guideSlug: 'kreatin-nasil-kullanilir',
     guideLabel: 'Kreatin Nasıl Kullanılır?',
   },
@@ -68,7 +68,8 @@ export const SUPPLEMENT_DOSAGES: SupplementDosage[] = [
     dosageNote:
       'Günde 3-6 gram yaygın olarak kullanılan aralıktır. Etkisi kreatin gibi zamanla birikime dayanır, tek seferlik alımda beklenen bir katkısı yoktur. Ciltte hissedilen karıncalanma (parestezi) bu bileşene bağlı, zararsız ve geçici bir yan etkidir; tek seferde alınan miktarı bölmek bu hissi azaltabilir.',
     category: 'amino-asitler',
-    searchTerm: 'alanine',
+    // "Alanine" ve "alanin" birlikte.
+    searchTerms: ['alanin'],
   },
   {
     slug: 'sitrulin-dozu',
@@ -85,7 +86,7 @@ export const SUPPLEMENT_DOSAGES: SupplementDosage[] = [
     dosageNote:
       'Saf L-sitrülin için 3-6 gram, sitrülin malat için 6-8 gram yaygın olarak kullanılan aralıklardır — ürünün hangi formu içerdiği etikette yazar ve bu iki form aynı miktarda değildir. Antrenmandan yaklaşık bir saat önce alınması yaygın bir tercihtir.',
     category: 'amino-asitler',
-    searchTerm: 'citrulline',
+    searchTerms: ['citrulline'],
   },
   {
     slug: 'betain-dozu',
@@ -102,7 +103,7 @@ export const SUPPLEMENT_DOSAGES: SupplementDosage[] = [
     dosageNote:
       'Günde 1,25-2,5 gram (betain anhidrat) çalışmalarda en sık kullanılan aralıktır. Pancar gibi gıdalarda doğal olarak da bulunur. Kreatinde olduğu gibi etkisi düzenli kullanıma dayanır. Not: "Betain HCL" farklı bir üründür (sindirim desteği amaçlı), performans için kullanılan form betain anhidrattır.',
     category: null,
-    searchTerm: 'betain',
+    searchTerms: ['betain'],
   },
   {
     slug: 'eaa-dozu',
@@ -119,7 +120,7 @@ export const SUPPLEMENT_DOSAGES: SupplementDosage[] = [
     dosageNote:
       'Porsiyon başına 5-15 gram yaygın kullanılan aralıktır. Önemli bir not: günlük protein hedefini zaten karşılıyorsan ayrıca EAA almanın ek fayda sağladığını gösteren güçlü bir kanıt yoktur — whey protein zaten yüksek oranda esansiyel amino asit içerir.',
     category: 'amino-asitler',
-    searchTerm: 'eaa',
+    searchTerms: ['eaa', 'essential amino', 'esansiyel amino'],
     guideSlug: 'bcaa-mi-eaa-mi-amino-asit-rehberi',
     guideLabel: 'BCAA mı EAA mı?',
   },

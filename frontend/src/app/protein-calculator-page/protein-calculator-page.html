@@ -94,11 +94,12 @@
         } @else {
           <h2 class="text-[20px] font-medium">Servis başı en uygun protein tozları</h2>
           <p class="mt-1 text-sm text-[var(--noc-neutral-300)]">
-            Paket fiyatına değil, <strong>bir servisin gerçek maliyetine</strong> göre sıralı. Yalnızca porsiyon
-            büyüklüğünü markanın kendi verisinden bildiğimiz ürünler listeleniyor — tahmini hesap yapmıyoruz.
+            Takip ettiğimiz mağazalardaki protein tozları, paket fiyatına değil <strong>bir servisin gerçek
+            maliyetine</strong> göre sıralı. Yalnızca servis sayısını mağazanın kendi verisinden bildiğimiz ürünler
+            listeleniyor, tahmini hesap yapmıyoruz.
           </p>
 
-          <!-- Arama + marka çipleri: tablo ilk halinde yalnızca 6 ürün
+          <!-- Arama + marka süzgeci: tablo ilk halinde yalnızca 6 ürün
                gösteriyordu ve hepsi tek markadan çıkıyordu. -->
           <div class="mt-3 flex flex-wrap items-center gap-2">
             <label class="relative min-w-[200px] flex-1 sm:max-w-[280px]">
@@ -115,18 +116,7 @@
               />
             </label>
 
-            @for (brand of availableBrands(); track brand) {
-              <button
-                type="button"
-                class="rounded-[6px] border px-2.5 py-1 text-xs transition-colors"
-                [class]="selectedBrands().has(brand)
-                  ? 'border-[var(--noc-accent)] text-[var(--noc-accent)]'
-                  : 'border-[var(--noc-divider)] text-[var(--noc-neutral-300)] hover:text-[var(--noc-accent)]'"
-                (click)="toggleBrand(brand)"
-              >
-                {{ brand }}
-              </button>
-            }
+            <app-brand-filter [brands]="availableBrands()" [selected]="selectedBrands()" (selectedChange)="onBrandsChange($event)" />
 
             @if (hasActiveFilters()) {
               <button type="button" class="text-xs text-[var(--noc-neutral-500)] underline hover:text-[var(--noc-accent)]" (click)="clearFilters()">
@@ -164,7 +154,12 @@
                       <a [routerLink]="productLink(item.deal)" class="font-medium hover:text-[var(--noc-accent)]">
                         {{ displayName(item.deal.productName) }}
                       </a>
-                      <span class="block text-xs text-[var(--noc-neutral-500)]">{{ item.deal.brandName }}</span>
+                      <span class="mt-0.5 flex items-center gap-2 text-xs text-[var(--noc-neutral-500)]">
+                        {{ item.deal.brandName }}
+                        @if (item.deal.inStock === false) {
+                          <span class="pa-outofstock-badge">Tükendi</span>
+                        }
+                      </span>
                     </td>
                     <td class="px-4 py-3 whitespace-nowrap font-medium text-[var(--noc-accent)]">
                       {{ item.pricePerServing | number: '1.2-2' }} ₺
@@ -212,7 +207,8 @@
           <p class="mt-3 text-xs leading-relaxed text-[var(--noc-neutral-500)]">
             Servis başı maliyet, paket fiyatının paketteki toplam servis sayısına bölünmesiyle hesaplanıyor.
             Bir servisin içerdiği protein miktarı ürüne göre değişir — bu tablo maliyeti karşılaştırır,
-            protein oranını değil.
+            protein oranını değil. Setler, kategoride duran ama protein tozu olmayan ürünler ve servis bilgisi kendi
+            içinde çelişenler listede yok; aynı ürünün aromaları tek satırda.
           </p>
 
           <div class="mt-4 flex flex-wrap gap-2">

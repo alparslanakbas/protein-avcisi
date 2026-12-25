@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text.RegularExpressions;
 using IndirimTakip.Core.Entities;
 using IndirimTakip.Infrastructure.Images;
 using IndirimTakip.Infrastructure.Scraping;
@@ -304,7 +302,24 @@ public partial class DealsQueryService(
         if (maxPrice is not null)
             query = query.Where(r => r.LatestPrice <= maxPrice);
 
-        var totalCount = await query.CountAsync(cancellationToken);
+        // Servis başı sıralama SQL'e çevrilemiyor (paket ağırlığı metinden okunuyor): süzgeçlerden geçenlerin TAMAMI
+        // küçük satırlar hâlinde belleğe alınıp orada sıralanıyor, tam satırlar yalnız istenen sayfa için yükleniyor.
+        // Bu bir değer sıralaması; arama yalnız süzüyor, alaka sırası karışmıyor (bkz. DealsQueryService.Deger.cs).
+        List<int>? degerSirasi = null;
+        if (sortBy == ServisBasinaSirala)
+        {
+            var adaylar = await query
+                .Select(r => new DegerAdayi(
+                    r.Product.Id, r.BrandName, r.Product.Name, r.Product.Category, r.Product.Size,
+                    r.Product.ServingSizeGrams, r.Product.ServingsPerPackage, r.Product.ProteinPerServingGrams,
+                    r.LatestPrice!.Value, r.Product.InStock))
+                .ToListAsync(cancellationToken);
+            degerSirasi = ServisFiyatinaGoreSirala(adaylar).Select(a => a.Id).ToList();
+            var sayfadakiler = degerSirasi.Skip((page - 1) * pageSize).Take(pageSize).ToList();
+            query = query.Where(r => sayfadakiler.Contains(r.Product.Id));
+        }
+
+        var totalCount = degerSirasi?.Count ?? await query.CountAsync(cancellationToken);
 
         // Arama varsa önce ALAKA DÜZEYİNE göre sırala — "magnezyum" araması
         // hem "MAGNESIUM COMPLEX" (sadece o bileşen) hem "vitamin" kategorisinin
@@ -368,9 +383,11 @@ public partial class DealsQueryService(
         orderedQuery = orderedQuery.ThenBy(r => r.Product.Id);
 
         var pageRows = await orderedQuery
-            .Skip((page - 1) * pageSize)
+            .Skip(degerSirasi is null ? (page - 1) * pageSize : 0)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+        if (degerSirasi is not null)
+            pageRows = [.. pageRows.OrderBy(r => degerSirasi.IndexOf(r.Product.Id))];
 
         var items = pageRows
             .Select(r => new DealRow(
@@ -599,61 +616,6 @@ public partial class DealsQueryService(
         return selected.Select(MapToDealDto).ToList();
     }
 
-    // Protein ihtiyacı hesaplayıcısının "servis başı en uygun ürünler"
-    // tablosu için. Hesap (paket gramajı ÷ porsiyon = servis sayısı, sonra
-    // fiyat ÷ servis) Size alanının metin olarak ayrıştırılmasını
-    // gerektirdiği için SQL'e çevrilemiyor — bu yüzden kategoriye ait
-    // ürünler belleğe alınıp orada hesaplanıyor, sıralama ve sayfalama da
-    // bellekte yapılıyor. İSTEMCİYE SAYFA SAYFA dönüyor: sayfa ilk
-    // denemede tüm kategoriyi (100 ürün) SSR'a gömüp 451 KB'a çıkmıştı.
-    // Yalnızca porsiyon büyüklüğü GERÇEKTEN bilinen ürünler listeleniyor —
-    // "30 gr = 1 servis" gibi bir varsayım bu projede hiç yapılmadı.
-    public async Task<PagedResult<DealDto>> GetBestValuePerServingAsync(
-        string category,
-        string[]? brands,
-        string? search,
-        int page,
-        int pageSize,
-        CancellationToken cancellationToken = default)
-    {
-        // Filtreleme (marka/arama) DB tarafında yapılıyor — burada sadece
-        // servis başı hesap ve ona göre sıralama kalıyor.
-        var all = await GetDealsAsync(
-            referenceWindowDays: 30,
-            brands: brands,
-            categories: [category],
-            sellers: null,
-            search: search,
-            minPrice: null,
-            maxPrice: null,
-            onlyDiscounted: false,
-            onlyStoreDiscounted: false,
-            sortBy: null,
-            page: 1,
-            pageSize: 500,
-            cancellationToken,
-            // Kategori zaten sabit — eşanlamlı genişletme burada aramayı
-            // işlevsiz kılıyordu (bkz. parametrenin kendi açıklaması).
-            expandSearchSynonyms: false);
-
-        var ranked = all.Items
-            .Select(deal => new { Deal = deal, Servings = CalculateServings(deal) })
-            // Bir paketten tek servis bile çıkmıyorsa veri tutarsız demektir.
-            .Where(x => x.Servings is >= 1)
-            .OrderBy(x => x.Deal.CurrentPrice / x.Servings!.Value)
-            .Select(x => x.Deal)
-            .ToList();
-
-        var totalCount = ranked.Count;
-        var items = ranked
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .ToList();
-
-        // TotalPages, PagedResult'ın kendi hesapladığı bir özellik.
-        return new PagedResult<DealDto>(items, totalCount, page, pageSize);
-    }
-
     // Marka × kategori kesişim sayfaları (/marka/:brand/:category) için —
     // yalnızca GERÇEKTEN ürünü olan çiftler. Boş bir kombinasyon için sayfa
     // üretmek (ör. bir markanın hiç satmadığı kategori) tam da Google'ın
@@ -722,67 +684,4 @@ public partial class DealsQueryService(
             .ThenBy(r => r.BrandName)
             .ToList();
     }
-
-    // Hesaplayıcı sayfasındaki marka çipleri için — o kategoride servis
-    // başı fiyatı GERÇEKTEN hesaplanabilen ürünü olan markalar. Genel
-    // /api/filters listesini kullanmak yanıltıcı olurdu: bir markanın o
-    // kategoride ürünü olsa bile porsiyon verisi yoksa çipi tıklandığında
-    // tablo boş gelirdi.
-    public async Task<IReadOnlyList<string>> GetBestValueBrandsAsync(
-        string category,
-        CancellationToken cancellationToken = default)
-    {
-        var all = await GetBestValuePerServingAsync(category, null, null, 1, 500, cancellationToken);
-        return all.Items
-            .Select(d => d.BrandName)
-            .Distinct()
-            .OrderBy(b => b)
-            .ToList();
-    }
-
-    // Bir paketten kaç servis çıktığı. İki kaynak var, öncelik sırasıyla:
-    // (1) markanın DOĞRUDAN beyan ettiği servis sayısı (ProteinOcean'ın
-    // variant "Servis" özelliği) — türetilmiş değil, en güvenilir kaynak;
-    // (2) paket gramajı ÷ porsiyon büyüklüğü (diğer üç marka). İkisi de
-    // yoksa null döner ve ürün servis başı fiyat listesine hiç girmez.
-    public static decimal? CalculateServings(DealDto deal)
-    {
-        if (deal.ServingsPerPackage is > 0)
-            return deal.ServingsPerPackage.Value;
-
-        var packageGrams = ParsePackageGrams(deal.Size);
-        if (packageGrams is > 0 && deal.ServingSizeGrams is > 0)
-            return packageGrams.Value / deal.ServingSizeGrams.Value;
-
-        return null;
-    }
-
-    // "900 Gr" / "2 Kg" gibi metinleri grama çevirir. Kapsül/adet/ml gibi
-    // birimlerde servis başı gram hesabı anlamsız olurdu — null dönüp o
-    // ürünler listeye hiç girmiyor. ValuePickRanker de kullanıyor (aynı kural).
-    internal static decimal? ParsePackageGrams(string? size)
-    {
-        if (string.IsNullOrWhiteSpace(size))
-            return null;
-
-        var match = PackageSizeRegex().Match(size.Trim());
-        if (!match.Success)
-            return null;
-
-        if (!decimal.TryParse(
-                match.Groups["value"].Value.Replace(',', '.'),
-                NumberStyles.Number,
-                CultureInfo.InvariantCulture,
-                out var value) || value <= 0)
-        {
-            return null;
-        }
-
-        return match.Groups["unit"].Value.Equals("kg", StringComparison.OrdinalIgnoreCase)
-            ? value * 1000
-            : value;
-    }
-
-    [GeneratedRegex(@"^(?<value>\d+(?:[.,]\d+)?)\s*(?<unit>gr|kg)$", RegexOptions.IgnoreCase)]
-    private static partial Regex PackageSizeRegex();
 }

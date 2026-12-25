@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
+import { BrandFilter } from '../brand-filter/brand-filter';
 import { Deal } from '../core/deal.model';
 import { DealsService } from '../core/deals.service';
 import { displayName } from '../core/display-name';
@@ -66,7 +67,7 @@ const SEARCH_DEBOUNCE_MS = 350;
 // "30 gr = 1 servis" gibi bir varsayım bu projede hiç yapılmadı.
 @Component({
   selector: 'app-protein-calculator-page',
-  imports: [DecimalPipe, FormsModule, RouterLink, SiteHeader],
+  imports: [BrandFilter, DecimalPipe, FormsModule, RouterLink, SiteHeader],
   templateUrl: './protein-calculator-page.html',
 })
 export class ProteinCalculatorPage implements OnInit {
@@ -86,7 +87,7 @@ export class ProteinCalculatorPage implements OnInit {
   private readonly products = signal<Deal[]>([]);
 
   // Tablo filtreleri — ana sayfadaki aynı desen (arama debounce'lu,
-  // marka çipleri, sayfalama). İlk hali yalnızca 6 ürün gösteriyordu ve
+  // marka süzgeci, sayfalama). İlk hali yalnızca 6 ürün gösteriyordu ve
   // o 6'sının hepsi tek markadan çıkıyordu; kullanıcı bunu fark edip
   // "protein tozlarının tamamını, arama kutusuyla birlikte" istedi.
   protected readonly searchQuery = signal('');
@@ -174,10 +175,8 @@ export class ProteinCalculatorPage implements OnInit {
     }, SEARCH_DEBOUNCE_MS);
   }
 
-  protected toggleBrand(brand: string): void {
-    const current = new Set(this.selectedBrands());
-    current.has(brand) ? current.delete(brand) : current.add(brand);
-    this.selectedBrands.set(current);
+  protected onBrandsChange(brands: Set<string>): void {
+    this.selectedBrands.set(brands);
     this.currentPage.set(1);
     this.loadProducts();
   }
@@ -239,8 +238,8 @@ export class ProteinCalculatorPage implements OnInit {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'TRY' },
     });
 
-    // Marka çipleri: yalnızca bu kategoride servis başı fiyatı gerçekten
-    // hesaplanabilen markalar (boş sonuç veren çip göstermemek için).
+    // Marka süzgeci: yalnızca bu kategoride servis başı fiyatı gerçekten
+    // hesaplanabilen markalar (boş sonuç veren marka göstermemek için).
     this.dealsService.getBestValueBrands('protein-tozu').subscribe({
       next: (brands) => this.availableBrands.set(brands),
       error: () => this.availableBrands.set([]),

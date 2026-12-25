@@ -293,6 +293,10 @@ internal static class EndpointHelpers
     private const int MaxSearchLength = 100;
     private const int MaxSearchWords = 8;
 
+    // Doz sayfalarının aradığı bileşen yazımları ("eaa", "essential amino"); en uzun liste üç yazım.
+    internal static string[] NormalizeSearchTerms(string[]? terms) =>
+        (terms ?? []).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => NormalizeSearch(t)!).Distinct().Take(5).ToArray();
+
     internal static string? NormalizeSearch(string? search)
     {
         if (string.IsNullOrWhiteSpace(search))

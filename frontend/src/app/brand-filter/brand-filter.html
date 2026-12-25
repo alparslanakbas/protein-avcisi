@@ -1,0 +1,17 @@
+<select aria-label="Markaya göre filtrele" class="pa-filter-control min-w-[150px] px-3 text-sm" [ngModel]="value()" (ngModelChange)="onSelect($event)">
+  <option value="">Tüm markalar</option>
+  @if (selected().size > 0) { <option [value]="value()">{{ label() }}</option> }
+  @for (brand of brands(); track brand) {
+    @if (!selected().has(brand)) { <option [value]="brand">{{ brand }}</option> }
+  }
+</select>
+@for (brand of selected(); track brand) {
+  <button
+    type="button"
+    class="rounded-full bg-[var(--noc-accent-100)] px-3 py-1 text-xs font-semibold text-[var(--noc-accent-700)]"
+    [attr.aria-label]="brand + ' filtresini kaldır'"
+    (click)="toggle(brand)"
+  >
+    {{ brand }} <i class="ph ph-x ml-1" aria-hidden="true"></i>
+  </button>
+}

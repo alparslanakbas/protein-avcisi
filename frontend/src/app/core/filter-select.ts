@@ -35,6 +35,16 @@ export function filterSelectValue(selectedCount: number): string {
   return selectedCount > 0 ? `${ACTIVE_PREFIX}:${selectedCount}` : '';
 }
 
+/** Kutuda yazacak durum: tek seçimde adın kendisi, birden çoğunda sayı (adlar kutuyu taşırırdı). */
+export function tekSecimEtiketi(
+  secilenler: ReadonlySet<string>,
+  tekil: (ad: string) => string,
+  cogul: (adet: number) => string,
+): string {
+  const [ilk] = secilenler;
+  return secilenler.size === 1 ? tekil(ilk) : cogul(secilenler.size);
+}
+
 export type FilterSelection =
   /** Kullanıcı bir değer seçti; o filtre eklenecek (ya da zaten varsa çıkarılacak). */
   | { readonly kind: 'toggle'; readonly value: string }
