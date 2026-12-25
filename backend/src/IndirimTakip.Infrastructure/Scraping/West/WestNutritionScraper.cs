@@ -38,7 +38,6 @@ public partial class WestNutritionScraper(HttpClient httpClient, INutritionLabel
     [
         ("protein-tozu", "protein-tozu"),
         ("protein-barlar", "saglikli-atistirmaliklar"),
-        ("protein-zamani", "protein-tozu"),
         ("mass-gainer", "kilo-hacim"),
         ("kreatin", "kreatin"),
         ("pre-workout", "pre-workout"),
@@ -46,13 +45,16 @@ public partial class WestNutritionScraper(HttpClient httpClient, INutritionLabel
         ("arjinin", "amino-asitler"),
         ("l-karnitin", "l-carnitine-cla"),
         ("ogun-tozu", "kilo-hacim"),
-        // Bu üçünde karışık ürün var; kategori isimden çıkarılsın diye null.
+        // Bunlarda karışık ürün var; kategori isimden çıkarılsın diye null.
         ("takviye-edici-gidalar", null),
         ("kompleks-urunler", null),
         ("vegan", null),
         ("supplement-paketleri", null),
         ("firsatlar-indirim", null),
         ("saglikli-yasam-urunleri", null),
+        // Adına rağmen bir kampanya rafı: mass gainer, BCAA, kreatin ve L-karnitin de burada, hepsi protein tozu
+        // sayılıyordu (25 Aralık 2026). Sonda: ürün kendi rafında da varsa kategorisini oradan alsın.
+        ("protein-zamani", null),
     ];
 
     /// <summary>

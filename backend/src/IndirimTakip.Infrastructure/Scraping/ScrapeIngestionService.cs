@@ -244,10 +244,12 @@ public class ScrapeIngestionService(
             // Marka adı kategori çıkarımından ÇIKARILIYOR: bayi kaynakları
             // ürün adına markayı da yazıyor ve "Proteinocean" içindeki
             // "protein" tüm ürünleri protein tozu sanmaya yol açıyordu.
-            var brandForCategory = scraped.BrandName ?? scraper.BrandName;
+            // Kaynağın yazımı değil kanonik ad: "Protein ocn" yazan bayinin ürün adlarında "Proteinocean" geçiyor.
+            var brandForCategory = BrandNameNormalizer.Normalize(scraped.BrandName ?? scraper.BrandName);
             var category = scraped.Category ?? ProductAttributeParser.InferCategory(scraped.Name, brandForCategory);
             var size = ProductAttributeParser.ExtractSize(scraped.Name);
             var flavor = ProductAttributeParser.ExtractFlavor(scraped.Name);
+            var servingsPerPackage = scraped.ServingsPerPackage ?? ProductAttributeParser.ExtractServingCount(scraped.Name);
 
             Product? product = null;
             var kimlikleBulundu = false;
@@ -313,7 +315,7 @@ public class ScrapeIngestionService(
                     // markanın açıklama metninden çıkarım.
                     ServingSizeGrams = scraped.ServingSizeGrams
                         ?? ProductAttributeParser.ExtractServingSizeGrams(scraped.Description),
-                    ServingsPerPackage = scraped.ServingsPerPackage,
+                    ServingsPerPackage = servingsPerPackage,
                     Description = scraped.Description,
                     NutritionJson = scraped.NutritionJson,
                     ProteinPerServingGrams = scraped.ProteinPerServingGrams,
@@ -420,8 +422,8 @@ public class ScrapeIngestionService(
 
                 // Sadece marka bu bilgiyi veriyorsa güncelle — vermeyen
                 // markalarda (SSN/Hardline/HIQ) mevcut değer sıfırlanmasın.
-                if (scraped.ServingsPerPackage is not null)
-                    product.ServingsPerPackage = scraped.ServingsPerPackage;
+                if (servingsPerPackage is not null)
+                    product.ServingsPerPackage = servingsPerPackage;
 
                 // Besin değeri normal taramada sadece HIQ'dan geliyor; diğer
                 // 3 marka için ayrı bir backfill servisi var (Description ile

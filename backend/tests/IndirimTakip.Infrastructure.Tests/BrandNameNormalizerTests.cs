@@ -25,6 +25,7 @@ public class BrandNameNormalizerTests
     [InlineData("Zero Shot", "ZeroShot")]
     [InlineData("Trec Nutrition", "Trec")]
     [InlineData("DYMATIZE NUTRITION", "Dymatize")]
+    [InlineData("Protein ocn", "ProteinOcean")]
     public void BilinenTakmaAdlarKanonigeCevrilir(string ham, string beklenen)
     {
         Assert.Equal(beklenen, BrandNameNormalizer.Normalize(ham));

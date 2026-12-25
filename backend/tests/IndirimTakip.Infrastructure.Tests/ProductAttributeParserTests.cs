@@ -83,6 +83,7 @@ public class ProductAttributeParserTests
     [InlineData("SSN Whey 2100 Gr Protein Tozu", "2100 Gr")]
     [InlineData("HIQ Creatine 240g", "240 Gr")]
     [InlineData("Ürün 1,5 Kg Paket", "1.5 Kg")]
+    [InlineData("Prime Nutrition Creatine 420 gram Green Apple", "420 Gr")]
     [InlineData("Boyut bilgisi olmayan ürün", null)]
     public void ExtractSize_dogru_boyutu_cikariyor(string productName, string? expectedSize)
     {
@@ -194,6 +195,7 @@ public class ProductAttributeParserTests
     [InlineData("Her serviste 24,9 g protein sunarak kas gelişimini destekler.")]
     [InlineData("Her servisinde 76,4 gram karbonhidrat bulunur.")]
     [InlineData("Her serviste 24 gram yüksek protein sağlar.")]
+    [InlineData("NOIS WHEY protein bir servisinde 24 gram bio yararlılığı yüksek formda protein içerir")]
     [InlineData("Her porsiyonda 154 g karbonhidrat ve 38 g protein.")]
     [InlineData("Her servisinde 21g protein içerir.")]
     [InlineData("Her porsiyonda 5 g kreatin monohidrat bulunur.")]
@@ -243,6 +245,10 @@ public class ProductAttributeParserTests
     [InlineData("Proteinocean Creatine 300gr Kreatin Monohidrat", "Proteinocean", "kreatin")]
     [InlineData("Proteinocean Omega 3 45 Kapsül Balık Yağı", "Proteinocean", "vitamin")]
     [InlineData("Proteinocean Vitamin D3 60 Kapsül", "Proteinocean", "vitamin")]
+    // Bitişik marka ayrı, küçük harfli marka büyük ve noktalı İ ile yazılabiliyor.
+    [InlineData("Protein Ocean Creatine Monohydrate 300 g", "ProteinOcean", "kreatin")]
+    [InlineData("PROTEİNOCEAN GLUTAMINE 300 GR", "ProteinOcean", "amino-asitler")]
+    [InlineData("VİTARGO CARBOLOADER 700 GR", "Vitargo", "kilo-hacim")]
     public void InferCategory_marka_adini_kategori_sanmiyor(string productName, string brandName, string expected)
     {
         Assert.Equal(expected, ProductAttributeParser.InferCategory(productName, brandName));
@@ -251,6 +257,7 @@ public class ProductAttributeParserTests
     [Theory]
     // Marka çıkarılınca gerçek protein tozları YİNE protein tozu kalmalı.
     [InlineData("Proteinocean Whey Protein Tozu 1000gr", "Proteinocean", "protein-tozu")]
+    [InlineData("PROTEİNOCEAN HİGH+ PROTEİN 400 GR", "ProteinOcean", "protein-tozu")]
     [InlineData("BigJoy Big Whey Classic 2288gr", "BigJoy", "protein-tozu")]
     // Marka bilinmiyorsa eski davranış korunuyor.
     [InlineData("Whey Protein Tozu 1000gr", null, "protein-tozu")]
@@ -331,6 +338,42 @@ public class ProductAttributeParserTests
     {
         // Elde olan tek ölçü mg ise boş bırakmaktansa o gösteriliyor.
         Assert.Equal("2900 Mg", ProductAttributeParser.ExtractSize("SWISS GH MATRIX 2900MG"));
+    }
+
+    // 25 Aralık 2026: kutunun boyu tek saşenin ağırlığıydı; 78 saşelik whey "30 Gr" görünüyordu.
+    [Theory]
+    [InlineData("HARDLİNE CREATİNE MİKRONİZE SAŞE 24X5 GR AROMASIZ", "120 Gr")]
+    [InlineData("PRİME NUTRİTİON WHEY PROTEİN 33 GR X 66 SAŞE", "2178 Gr")]
+    [InlineData("HARDLİNE WHEY 3 MATRİX 30 GR - 78 PAKET", "2340 Gr")]
+    [InlineData("WHEY 3MATRIX Sachet 78 adet*30gr.=2.340gr", "2340 Gr")]
+    [InlineData("Hardline Whey 3 Matrix 30 Gr 15 Saşe", "450 Gr")]
+    [InlineData("Fa Nutrition Ice Pump Antrenman Öncesi 16,5 Gr × 10 Saşe Icy Citrus & Peach", "165 Gr")]
+    [InlineData("Yüksek Protein Bar - Yer Fıstıklı ve Kakaolu (45 g) x 12 Adet", "540 Gr")]
+    [InlineData("Buster Preworkout L-Arjinin & Beta- Alanin Saşe 22.4 gram Orman Meyveleri Aroması 15 ADET", "336 Gr")]
+    // Ağırlık zaten kutunun tamamı.
+    [InlineData("SSN Sports Style Nutrition Command Quadro Whey 1760 Gr 80 Şase Çikolata", "1760 Gr")]
+    [InlineData("PRİME NUTRİTİON CREATİNE 144 GR (6 GR) - 24 ADET", "144 Gr")]
+    // Tek saşe: kutunun ağırlığı da yazsa satılan bir saşe.
+    [InlineData("BİTE MORE PROTEİN İCED COFFEE (33 GR) - 1 ADET", "33 Gr")]
+    [InlineData("PRİME NUTRİTİON BCAA 2:1:1 240 GR (10 GR) - 1 ADET", "10 Gr")]
+    // İki ayrı ürün.
+    [InlineData("Supplementler.com Whey Protein 1000 Gr + Thermogenic L-Carnitine Shot 20 Adet", "1000 Gr")]
+    public void ExtractSize_kutudaki_saseleri_topluyor(string productName, string expected)
+    {
+        Assert.Equal(expected, ProductAttributeParser.ExtractSize(productName));
+    }
+
+    [Theory]
+    [InlineData("Mass Gainer Karbonhidrat Tozu 4000 gr 40 Servis Çikolata", 40)]
+    [InlineData("Citrulline Malate 300 GR 200 SERVİS", 200)]
+    [InlineData("Xpro Creatine Monohydrate 500 g, 100 Porsiyon Kreatin", 100)]
+    [InlineData("Buster Preworkout 22.4 gram Tek Paket Servis", null)]
+    [InlineData("Hardline Whey 3 Matrix 2300 Gr", null)]
+    // Kutu sayısı da çarpılmış: iki kutuda toplam 30 servis.
+    [InlineData("Whey Protein Tozu-24 g Protein x 30 Servis-Kurabiye Aromalı (525 g) x 2", null)]
+    public void ExtractServingCount_addaki_beyani_okuyor(string productName, int? expected)
+    {
+        Assert.Equal(expected, ProductAttributeParser.ExtractServingCount(productName));
     }
 
     // GNC eklenirken (1 Eylül 2026) 45 ürünün 13'ü kategorisiz kaldı; üçü

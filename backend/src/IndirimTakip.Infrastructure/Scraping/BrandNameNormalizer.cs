@@ -30,6 +30,8 @@ public static class BrandNameNormalizer
             // o sayfalar zaten dizine girmiş durumda.
             ["Protein Ocean"] = "ProteinOcean",
             ["Proteinocean"] = "ProteinOcean",
+            // Provitamin 17 Ekim 2026'dan beri markayı böyle yazıyor; ürün adları "Proteinocean ..." diyor (72 ürün).
+            ["Protein ocn"] = "ProteinOcean",
             ["Big Joy"] = "BigJoy",
             ["Bigjoy"] = "BigJoy",
             ["Swiss"] = "Swiss Nutrition",

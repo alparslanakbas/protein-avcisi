@@ -78,6 +78,22 @@ public class KaynakKimligiEslesmeTests(KaynakKimligiVeritabani vt) : IClassFixtu
         Assert.Equal("shopify:2", u.ExternalId);
     }
 
+    // Servis sayısını ayrı alanda vermeyen kaynakta ürün adındaki beyan kaydediliyor (25 Aralık): ilk kayıtta da,
+    // eski kaydın güncellenmesinde de. Kaynağın kendi alanı varsa o kazanıyor.
+    [VeritabaniFact]
+    public async Task Addaki_servis_sayisi_kaydediliyor()
+    {
+        await Kaydet("Servis A", "Kreatin 500 g", "https://magaza.example/products/kreatin", null);
+
+        await Tara("Servis A",
+            Urun("Kreatin 500 g, 100 Porsiyon", "https://magaza.example/products/kreatin", null),
+            Urun("Mass Gainer 4000 gr 40 Servis", "https://magaza.example/products/gainer", null),
+            Urun("Whey 900 gr 30 Servis", "https://magaza.example/products/whey", null) with { ServingsPerPackage = 36 },
+            Urun("Whey 2300 Gr", "https://magaza.example/products/whey-2300", null));
+
+        Assert.Equal([100, 40, 36, null], (await MarkaUrunleri("Servis A")).Select(p => p.ServingsPerPackage));
+    }
+
     // İki ürünün handle'ı takas edilirse her kayıt kendi ürününde kalıyor; adres eşleşmesi kazansaydı iki
     // ürünün fiyat geçmişi birbirine karışırdı.
     [VeritabaniFact]

@@ -18,6 +18,7 @@ import {
 import { slugify } from './app/core/slugify';
 import { ssrOnbellekAnahtari } from './app/core/ssr-cache-key';
 import { pageKopyasiHedefi } from './app/core/page-kopyasi';
+import { tasinanMarkaHedefi } from './app/core/tasinan-marka';
 import { goHedefi } from './app/core/go-yonlendirme';
 import { BODY_CALCULATORS } from './app/core/body-calculators';
 import { SUPPLEMENT_DOSAGES } from './app/core/supplement-dosages';
@@ -379,6 +380,15 @@ app.get('/go/:id', async (req, res, next) => {
     console.error('/go/:id ürün adı okunamadı:', hata);
   }
   res.redirect(301, goHedefi(id, urunAdi) ?? '/');
+});
+
+// Başka kayıtla birleşen markanın eski adresleri (gerekçe: core/tasinan-marka.ts). Aşağıdakinden önce: iki yönlendirme
+// zincir olmasın.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return next();
+  const hedef = tasinanMarkaHedefi(req.path, req.originalUrl);
+  if (hedef === null) return next();
+  res.redirect(301, hedef);
 });
 
 // /marka/{slug} kökünde sayfa yok, marka sayfası /marka/{slug}/indirim-kodu; adresi kısaltan

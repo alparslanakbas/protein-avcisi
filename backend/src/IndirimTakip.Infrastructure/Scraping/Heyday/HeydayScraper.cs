@@ -106,7 +106,8 @@ public class HeydayScraper(HttpClient httpClient) : IBrandScraper
                     // tip: marka kendini "protein destekli atıştırmalıklar"
                     // diye tanıtıyor ve katalogda başka bir ürün tipi yok.
                     // Katalog çeşitlenirse bu satır yeniden değerlendirilmeli.
-                    Category: "saglikli-atistirmaliklar",
+                    // İlk çeşit bir kreatin tozu oldu (25 Aralık 2026); adı ne olduğunu açıkça söylüyor.
+                    Category: ProductAttributeParser.InferCategory(product.Name) == "kreatin" ? "kreatin" : "saglikli-atistirmaliklar",
                     Price: variant.Prices[0].SellPrice,
                     InStock: inStock));
             }

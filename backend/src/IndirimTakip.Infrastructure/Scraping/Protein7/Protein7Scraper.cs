@@ -124,7 +124,7 @@ public partial class Protein7Scraper(HttpClient httpClient, ILogger<Protein7Scra
         response.EnsureSuccessStatusCode();
         var html = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        var name = OgTitleRegex().Match(html).Groups[1].Value.Trim();
+        var name = UrunAdi(OgTitleRegex().Match(html).Groups[1].Value);
         if (name.Length == 0)
             return null;
 
@@ -166,11 +166,20 @@ public partial class Protein7Scraper(HttpClient httpClient, ILogger<Protein7Scra
             Seller: SellerName);
     }
 
+    /// <summary>
+    /// Bazı sayfalarda başlığın sonuna mağazanın adı ekleniyor ("... 300 g | Protein7"). Ürün adının parçası değil;
+    /// üstelik içindeki "protein" 34 ürünü protein tozu yapıyordu (kreatin, glutamin, L-karnitin; 25 Aralık 2026).
+    /// </summary>
+    internal static string UrunAdi(string sayfaBasligi) => MagazaEkiRegex().Replace(sayfaBasligi, "").Trim();
+
     [GeneratedRegex(@"<loc>([^<]+)</loc>", RegexOptions.IgnoreCase)]
     private static partial Regex LocRegex();
 
     [GeneratedRegex(@"<meta\s+property=""og:title""\s+content=""([^""]*)""", RegexOptions.IgnoreCase)]
     private static partial Regex OgTitleRegex();
+
+    [GeneratedRegex(@"\s*\|\s*Protein7\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex MagazaEkiRegex();
 
     [GeneratedRegex(@"<meta\s+property=""og:image""\s+content=""([^""]*)""", RegexOptions.IgnoreCase)]
     private static partial Regex OgImageRegex();

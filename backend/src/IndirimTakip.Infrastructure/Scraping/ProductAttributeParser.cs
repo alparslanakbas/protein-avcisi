@@ -14,6 +14,7 @@ public static partial class ProductAttributeParser
     {
         ["g"] = "Gr",
         ["gr"] = "Gr",
+        ["gram"] = "Gr",
         ["kg"] = "Kg",
         ["mg"] = "Mg",
         ["ml"] = "Ml",
@@ -90,7 +91,7 @@ public static partial class ProductAttributeParser
         // "carbonox" (Olimp'in karbonhidrat tozu, 28 Eylül): Supplementler'in
         // "karbonhidrat ve jel" başlığı eşlemeden çıkınca kilo-hacim'den
         // düşecekti; aynı ürün dört bayide zaten kategorisizdi.
-        ("kilo-hacim", ["gainer", "gain", "mass", "kilo", "hacim", "bulk", "maltodextrin", "dextrose", "vitargo", "cream of rice", "carbopure", "pirinç unu", "muscle rice", "carbonox"]),
+        ("kilo-hacim", ["gainer", "gain", "mass", "kilo", "hacim", "bulk", "maltodextrin", "dextrose", "vitargo", "cream of rice", "carbopure", "carboloader", "pirinç unu", "muscle rice", "carbonox"]),
         // Kapsamlı kategori taraması (2026-08-17): vitamin/mineral kategorisinin
         // kendi açıklaması zaten geniş bir yelpaze tanımlıyor ("multivitaminden
         // omega-3'e, magnezyumdan çinkoya") — bu ruhla, önceden hiç bir kategoriye
@@ -132,6 +133,9 @@ public static partial class ProductAttributeParser
     /// </summary>
     public static string? ExtractSize(string productName)
     {
+        if (CokluPaketGrami(productName) is { } toplam)
+            return $"{toplam.ToString("0.##", CultureInfo.InvariantCulture)} Gr";
+
         var matches = SizeRegex().Matches(productName);
         if (matches.Count == 0)
             return null;
@@ -146,6 +150,45 @@ public static partial class ProductAttributeParser
         var unit = UnitCanonical.GetValueOrDefault(unitKey, unitKey);
         return $"{value} {unit}";
     }
+
+    /// <summary>
+    /// Kutuda satılan saşe ve porsiyonların toplam ağırlığı: "33 gr x 66 saşe", "24x5 gr", "30 Gr Çikolata - 15 Paket".
+    ///
+    /// Boy eskiden tek parçanın ağırlığı oluyordu ve servis sayısı ondan çıktığı için 78 saşelik kutu "1 servis,
+    /// 7.659 TL" görünüyordu (25 Aralık 2026). Çarpı işareti yoksa yalnız tek porsiyonluk ağırlıklar çarpılıyor:
+    /// "1040 Gr 32 Saşe" kutunun tamamı. Tersi de var: "240 GR (10 GR) - 1 ADET" kutunun değil tek saşenin fiyatı.
+    /// </summary>
+    private static decimal? CokluPaketGrami(string productName)
+    {
+        foreach (Match m in CokluPaketRegex().Matches(productName))
+        {
+            var parca = decimal.Parse(m.Groups["gram"].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var adet = int.Parse(m.Groups["adet"].Value, CultureInfo.InvariantCulture);
+            if (adet is >= 1 and <= 200 && parca > 0 && (m.Groups["carpi"].Success || parca <= EnFazlaPorsiyonGrami))
+                return parca * adet;
+        }
+
+        return null;
+    }
+
+    private const decimal EnFazlaPorsiyonGrami = 60m;
+
+    /// <summary>
+    /// Ürün adında beyan edilen servis sayısı: "Mass Gainer 4000 gr 40 Servis", "500 g, 100 Porsiyon Kreatin".
+    ///
+    /// Porsiyon bilgisi vermeyen kaynaklarda tek servis kaynağı bu; verenlerde yanlış okunmuş porsiyonu ele veriyor
+    /// (o gainer'ın porsiyonu 12,5 g sanılıyordu, 320 servis çıkıyordu). 25 Aralık 2026'da 226 üründe ölçüldü: porsiyondan
+    /// hesaplanabilen 56'nın yalnız ikisi tutmuyor. "24 g Protein x 30 Servis" okunmuyor, orada çarpan kutu sayısını da
+    /// içeriyor.
+    /// </summary>
+    public static int? ExtractServingCount(string productName)
+    {
+        var match = ServisSayisiRegex().Match(HarfKatla(productName));
+        return match.Success && int.Parse(match.Groups["adet"].Value, CultureInfo.InvariantCulture) is > 0 and var adet ? adet : null;
+    }
+
+    [GeneratedRegex(@"(?<![\d.,x×*]|[x×*] )(?<adet>\d{1,3})\s*(?:servis|porsiyon|servings?)\b")]
+    private static partial Regex ServisSayisiRegex();
 
     // Aroma sözlüğü. "Parantez içini ya da tireden sonrasını aroma say" gibi
     // biçimsel bir kural GERÇEK VERİYLE ELENDİ: canlıda dolu olan 80 Flavor
@@ -270,28 +313,52 @@ public static partial class ProductAttributeParser
     /// <summary>
     /// Marka adının ürün adı içindeki geçişlerini siler. Marka bilinmiyorsa
     /// ad olduğu gibi döner.
-    ///
-    /// Not: karşılaştırma OrdinalIgnoreCase — ASCII marka adlarında ("BigJoy",
-    /// "Proteinocean") doğru çalışıyor. Türkçe harf içeren marka adlarında
-    /// (noktalı/noktasız i) eşleşmeyebilir; o markalarda bu sorun gözlenmedi,
-    /// gerekirse normalleştirme eklenir.
     /// </summary>
-    private static string StripBrandName(string productName, string? brandName)
+    internal static string StripBrandName(string productName, string? brandName)
     {
         if (string.IsNullOrWhiteSpace(brandName))
             return productName;
 
-        var stripped = productName.Replace(brandName, " ", StringComparison.OrdinalIgnoreCase);
-
-        // Marka adı boşluksuz da yazılabiliyor ("Proteinocean" / "Protein Ocean").
-        var compact = brandName.Replace(" ", "", StringComparison.Ordinal);
-        if (compact.Length > 3 && compact.Length != brandName.Length)
-            stripped = stripped.Replace(compact, " ", StringComparison.OrdinalIgnoreCase);
+        var stripped = productName;
+        foreach (var yazim in MarkaYazimlari(brandName.Trim()))
+        {
+            // Harf katlama uzunluğu değiştirmiyor: katlanmış addaki yer, asıl addaki yer.
+            for (int yer; (yer = HarfKatla(stripped).IndexOf(yazim, StringComparison.Ordinal)) >= 0;)
+                stripped = string.Concat(stripped.AsSpan(0, yer), " ", stripped.AsSpan(yer + yazim.Length));
+        }
 
         // Adın tamamı markadan ibaretse çıkarım yapacak bir şey kalmıyor;
         // orijinali döndürmek yanlış kategoriden iyidir.
         return stripped.Trim().Length == 0 ? productName : stripped;
     }
+
+    /// <summary>
+    /// Markanın ürün adında geçebilecek yazımları: kaydın kendisi, boşluksuzu ve bitişik kaydın ayrılmışı.
+    ///
+    /// Ayrılmış hâli 25 Aralık 2026'da eklendi: kayıt "ProteinOcean", bayiler "Protein Ocean Creatine 300 g"
+    /// yazıyor; marka silinemeyince adda kalan "protein" ürünü protein tozu yapıyordu. Büyük harfli adlarda
+    /// noktalı İ de aynı sonucu veriyordu ("PROTEİNOCEAN CREATINE"), harfler bu yüzden katlanıyor. Canlıda
+    /// ProteinOcean'ın bayideki 40 ürünü protein tozundaydı, 10'u kreatin.
+    /// </summary>
+    private static IEnumerable<string> MarkaYazimlari(string marka)
+    {
+        yield return HarfKatla(marka);
+
+        var bitisik = marka.Replace(" ", "", StringComparison.Ordinal);
+        if (bitisik.Length > 3 && bitisik.Length != marka.Length)
+            yield return HarfKatla(bitisik);
+
+        var ayrik = BitisikMarkaRegex().Replace(marka, " ");
+        if (ayrik.Length != marka.Length)
+            yield return HarfKatla(ayrik);
+    }
+
+    private static string HarfKatla(string metin) =>
+        metin.Replace('İ', 'i').Replace('ı', 'i').ToLowerInvariant();
+
+    // "ProteinOcean" -> "Protein Ocean". İki yanda en az iki harf aranıyor ki "SiS" bölünmesin.
+    [GeneratedRegex(@"(?<=\p{L}\p{Ll})(?=\p{Lu}\p{Ll})")]
+    private static partial Regex BitisikMarkaRegex();
 
     /// <summary>
     /// Ürün adından kategori çıkarımı.
@@ -507,7 +574,7 @@ public static partial class ProductAttributeParser
     // aramayı sürdürüyor. Kreatin de dahil: "porsiyonda 5 g kreatin" saf
     // kreatinde porsiyona eşit olsa da söylediği şey kreatin miktarı.
     private const string NotANutrientAmount =
-        @"(?!\s*(?:protein|karbonhidrat|ya[gğ]|lif|[şs]eker|bcaa|eaa|kreatin|creatine|y[üu]ksek))";
+        @"(?!\s*(?:protein|karbonhidrat|ya[gğ]|lif|[şs]eker|bcaa|eaa|kreatin|creatine|y[üu]ksek|biy?o\s*yararl))";
 
     [GeneratedRegex(@"porsiyon[^0-9]{0,25}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
     private static partial Regex ServingPortionRegex();
@@ -521,8 +588,16 @@ public static partial class ProductAttributeParser
     [GeneratedRegex(@"servis[^0-9]{0,20}(?<value>\d+(?:[.,]\d+)?)\s*(?:gr|gram|g)\b" + NotANutrientAmount, RegexOptions.IgnoreCase)]
     private static partial Regex ServingServisRegex();
 
-    [GeneratedRegex(@"(?<value>\d+(?:[.,]\d+)?)\s*(?<unit>gr|g|kg|mg|ml|lt|l|adet|tablet|kaps[uü]l|kaps|caps|softjel|[şs]ase)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<value>\d+(?:[.,]\d+)?)\s*(?<unit>gram|gr|g|kg|mg|ml|lt|l|adet|tablet|kaps[uü]l|kaps|caps|softjel|[şs]ase)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SizeRegex();
+
+    private const string ParcaAdi = @"(?:adet|sachets?|[şs]a[şs]e|paket)";
+
+    [GeneratedRegex(
+        @"(?<!\d|[.,])(?<adet>\d{1,3})\s*" + ParcaAdi + @"?\s*(?<carpi>[x×*])\s*(?<gram>\d+(?:[.,]\d+)?)\s*(?:gram|gr|g)\b"
+        + @"|(?<gram>\d+(?:[.,]\d+)?)\s*(?:gram|gr|g)\b[^\d+]{0,45}?(?<carpi>[x×*])?\s*(?<adet>\d{1,3})\s*" + ParcaAdi + @"\b",
+        RegexOptions.IgnoreCase)]
+    private static partial Regex CokluPaketRegex();
 
     [GeneratedRegex(@"\(([^)]+)\)")]
     private static partial Regex ParenthesesRegex();
