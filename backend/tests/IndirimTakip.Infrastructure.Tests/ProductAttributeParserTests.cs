@@ -418,6 +418,8 @@ public class ProductAttributeParserTests
     [InlineData("Creatine (120 g) + Protein Tozu Çikolata Aromalı (525 g)-Güç Seti")]
     [InlineData("Creatine (120 g)+ HighPro+ Protein Bar 3'lü Seti")]
     [InlineData("Fellas Kakaolu Fındık Kreması (315 g) + Choco-Çikolata Kaplı Meyve Bar 6'lı Set (6 x 35g)")]
+    [InlineData("Fellas Glutensiz Kahvaltı Seti – Kırmızı Meyveli Müsli (270 g) & Yulaf Ezmesi (300 g)")]
+    [InlineData("Granola Seti – Protein Granola Kırmızı Meyveler (270 g) & Yaban Mersinli Granola (200 g)")]
     public void Farkli_urunlerin_setinin_boyu_yok(string productName)
     {
         Assert.True(ProductAttributeParser.FarkliUrunSeti(productName));
@@ -432,6 +434,7 @@ public class ProductAttributeParserTests
     [InlineData("Çikolata Kaplı HighPro+ Protein Bar (50 g) Deneme Paketi 3'lü", "150 Gr")]
     [InlineData("Protein Bar (32 g) Süper İkili Kutu - 24 Adet (Duble Kakaolu x 12 Adet + Fındıklı ve Kakaolu x 12 Adet)", "768 Gr")]
     [InlineData("Super Greens (x3 paket) + 1 Green Shaker HEDİYE", null)]
+    [InlineData("Matcha Collagen | 2 g Saf Matcha Çayı & 10 g Çift Hidrolize Kolajen | Doğal Çilek Aromalı | 30 Saşe", "30 Saşe")]
     [InlineData("Gigi's 12'li Karışık Bandırmalık Dip Avantaj Paketi – 6 Muzlu + 6 Elmalı", null)]
     [InlineData("Nohut Cipsi 12'li Mix - Mevsim Yeşillikleri (50 g) x 4 + Paprika (50g) x 4 + Deniz Tuzlu (50g) x 4", "600 Gr")]
     [InlineData("Protein Bar Süper Karma Kutu - 24 Adet (Yüksek Protein Bar (45 g) x 12 + Protein Bar (32 g) x 12)", "924 Gr")]

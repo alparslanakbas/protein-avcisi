@@ -77,6 +77,18 @@ public class FellasNutritionTests
         Assert.Equal(30m, d.ServingSizeGrams);
     }
 
+    // Mağaza paketi büyütünce og:title eski adla kalmış (canlıdaki ürünün gerçek iki başlığı).
+    [Fact]
+    public async Task PaketSayisiGorunenBasliktanOkunuyor()
+    {
+        var html = CokPorsiyonlu.Replace("<html>",
+            "<html><head><meta property=\"og:title\" content=\"Glutensiz Yulaf Ezmesi 300g x 2 Adet | Glutensiz Kahvaltılık\"></head>"
+            + "<h1 class=\"product__title h2\">  Glutensiz Yulaf Ezmesi (300 g) x 3 Adet  </h1>");
+        var d = await Scraper(html).FetchDetailsAsync("https://fellasfoods.com.tr/products/x");
+
+        Assert.Equal(30, d.ServingsPerPackage);
+    }
+
     // ASIL TUZAK: cümle "Değerler 1 porsiyon…" diye başlıyor. Metindeki ilk
     // sayıyı alan genel bir okuyucu her üründe 1 servis derdi ve servis başı
     // fiyat paketin tamamına eşitlenirdi.

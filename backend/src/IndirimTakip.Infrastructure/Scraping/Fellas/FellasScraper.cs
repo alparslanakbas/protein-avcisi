@@ -128,13 +128,16 @@ public sealed partial class FellasScraper(HttpClient httpClient, ILogger<FellasS
         var nutritionJson = NutritionParser.BuildNutritionJson(
             HtmlNutritionExtractor.FromRowElements(doc.DocumentNode, "//div[contains(@class,'nutrition-row')]"), taban);
 
+        // Ad görünen başlıktan: mağaza "x 2 Adet" ürününü "x 3 Adet" yapınca og:title eski kalmış, servis eksik çıkıyordu.
+        var ad = doc.DocumentNode.SelectSingleNode("//h1[contains(@class,'product__title')]")?.InnerText
+            ?? doc.DocumentNode.SelectSingleNode("//meta[@property='og:title']")?.GetAttributeValue("content", "");
+
         return new ProductDetails(
             Description: null,
             NutritionJson: nutritionJson,
             ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
             ServingSizeGrams: taban is null ? NutritionServingParser.Grams(bilgi) : null,
-            ServingsPerPackage: PorsiyonSayisi(
-                bilgi, doc.DocumentNode.SelectSingleNode("//meta[@property='og:title']")?.GetAttributeValue("content", "")));
+            ServingsPerPackage: PorsiyonSayisi(bilgi, ad));
     }
 
     /// <summary>

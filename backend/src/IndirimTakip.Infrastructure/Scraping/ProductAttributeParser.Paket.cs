@@ -24,7 +24,7 @@ public static partial class ProductAttributeParser
     public static string? ExtractSize(string productName)
     {
         // "24 g Protein x 60 Servis" bir servisteki protein, paketin boyu değil: 2.100 g'lık paket "24 Gr" görünüyordu.
-        var ad = ProteinMiktariRegex().Replace(productName, " ");
+        var ad = ProteinMiktariRegex().Replace(SetYazimi(productName), " ");
 
         if (FarkliUrunSeti(ad))
             return null;
@@ -68,12 +68,16 @@ public static partial class ProductAttributeParser
     /// </summary>
     public static bool FarkliUrunSeti(string productName)
     {
-        if (!productName.Contains('+') || AromaKarmasiGrami(productName) is not null)
+        var ad = SetYazimi(productName);
+        if (!ad.Contains('+') || AromaKarmasiGrami(ad) is not null)
             return false;
 
-        return productName.Split('+').Count(parca => SetOlcusuRegex().IsMatch(parca)) > 1
-            || SetAdiRegex().IsMatch(HarfKatla(productName));
+        return ad.Split('+').Count(parca => SetOlcusuRegex().IsMatch(parca)) > 1
+            || SetAdiRegex().IsMatch(HarfKatla(ad));
     }
+
+    // "Müsli (270 g) & Yulaf Ezmesi (300 g)": iki yanında da kendi ağırlığı yazan "&" artı yerine geçiyor.
+    private static string SetYazimi(string ad) => AgirlikliVeRegex().Replace(ad, ") + ");
 
     /// <summary>
     /// Birden çok parçalı paketin toplam ağırlığı: "33 gr x 66 saşe", "24x5 gr", "(270 g) - 3'lü Paket".
@@ -181,6 +185,9 @@ public static partial class ProductAttributeParser
 
     [GeneratedRegex(@"(?<value>\d+(?:[.,]\d+)?)\s*(?<unit>gram|gr|g|kg|mg|ml|lt|l|adet|tablet|kaps[uü]l|kaps|caps|softjel|[şs]a[şs]e)\b", RegexOptions.IgnoreCase)]
     private static partial Regex SizeRegex();
+
+    [GeneratedRegex(@"\)\s*&\s*(?=[^()]*\(\s*" + TekAgirlik + ")", RegexOptions.IgnoreCase)]
+    private static partial Regex AgirlikliVeRegex();
 
     // Setteki her ürünün kendi ölçüsü var; 20 g'ın altı bir servisteki miktar ("+ 5 g BCAA"), mg etken madde dozu,
     // "Duble Kakaolu x 12 Adet + Fındıklı x 12 Adet" kutudaki aroma dağılımı.
