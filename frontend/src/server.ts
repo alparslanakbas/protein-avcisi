@@ -140,6 +140,11 @@ const MIN_PRODUCTS_FOR_SITEMAP = 3;
  *  sunulmuyor. */
 const MIN_PRODUCTS_FOR_COMPARISON = 40;
 
+/** Kilogram fiyatının karşılaştırıldığı kategoriler (arka uçtaki KgKarsilastirilabilir ile aynı).
+ *  Hiçbirinde ürünü olmayan markanın karşılaştırma sayfasında yalnız ham ortalama kalıyor: yalnız
+ *  atıştırmalık satan Gigi's 26 Aralık'ta eşiği geçince 26 böyle sayfa taranmaya sunulacaktı. */
+const KG_COMPARABLE_CATEGORIES = new Set(['protein-tozu', 'kreatin', 'kilo-hacim', 'amino-asitler', 'pre-workout']);
+
 // sitemap.xml ürün sayısına göre büyüyor, statik dosya olamaz — ham veriyi
 // backend'den (/api/products/sitemap) çekip burada XML'e çeviriyoruz. Bu
 // sunucu zaten kendi public origin'ini (req üzerinden) bildiği için domain'i
@@ -284,15 +289,17 @@ async function sitemapParcalari(origin: string): Promise<Record<SitemapParcasi, 
   // sayfası yine çalışıyor, sadece taranmaya sunulmuyor (ürün incelemesi
   // sayfalarındaki "ince içeriği sitemap'e koyma" kararıyla aynı mantık).
   const productCountByBrand = new Map<string, number>();
+  const kgComparableBrands = new Set<string>();
   for (const pair of brandCategoryPairs) {
     const key = brandSlug(pair.brandName);
     productCountByBrand.set(key, (productCountByBrand.get(key) ?? 0) + pair.productCount);
+    if (KG_COMPARABLE_CATEGORIES.has(pair.category)) kgComparableBrands.add(key);
   }
 
   const comparisonPairs: string[] = [];
   const sortedBrands = [...filters.brands]
     .map((b) => brandSlug(b))
-    .filter((b) => (productCountByBrand.get(b) ?? 0) >= MIN_PRODUCTS_FOR_COMPARISON)
+    .filter((b) => (productCountByBrand.get(b) ?? 0) >= MIN_PRODUCTS_FOR_COMPARISON && kgComparableBrands.has(b))
     .sort();
   for (let i = 0; i < sortedBrands.length; i++) {
     for (let j = i + 1; j < sortedBrands.length; j++) {
