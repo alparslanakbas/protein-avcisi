@@ -153,9 +153,12 @@ public sealed class CatalogStatsQueryService(AppDbContext db)
         // taramanın aynı anda çalışıp ikisinin de "marka yok, oluştur"
         // demesinden kaynaklanıyor (kalıcı çözüm ada benzersiz indeks olurdu).
         // Kullanıcı arayüzünde aynı marka iki çip olarak görünmemeli.
+        //
+        // Ürünü kalmayan marka (ürünleri başka bir kayda taşınınca) listeye girmiyor: marka dizini, site haritası ve
+        // karşılaştırma sayfaları bu listeden kuruluyor, boş sayfa üretirlerdi.
         var brands = await db.Brands
             .AsNoTracking()
-            .Where(b => b.IsActive)
+            .Where(b => b.IsActive && b.Products.Any())
             .Select(b => b.Name)
             .Distinct()
             .OrderBy(n => n)

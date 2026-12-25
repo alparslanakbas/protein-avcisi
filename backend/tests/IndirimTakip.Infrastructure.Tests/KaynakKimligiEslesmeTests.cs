@@ -1,5 +1,6 @@
 using IndirimTakip.Core.Entities;
 using IndirimTakip.Core.Scraping;
+using IndirimTakip.Infrastructure.Deals;
 using IndirimTakip.Infrastructure.Images;
 using IndirimTakip.Infrastructure.Scraping;
 using IndirimTakip.Infrastructure.Subscribers;
@@ -117,6 +118,23 @@ public class KaynakKimligiEslesmeTests(KaynakKimligiVeritabani vt) : IClassFixtu
         // Kaynak kendisi verirse yenisi geçerli.
         await Tara("Porsiyon A", Urun("Kreatin 300 Gr", adres, null) with { ServingSizeGrams = 5m });
         Assert.Equal(5m, Assert.Single(await MarkaUrunleri("Porsiyon A")).ServingSizeGrams);
+    }
+
+    // Bayi marka alanını "TREC NUTRİTİON" yapınca ikinci bir marka açılmıştı. Ürün sonraki taramada asıl markaya
+    // dönüyor; ürünsüz kalan kayıt marka listesinden (marka dizini, site haritası, karşılaştırmalar) düşüyor.
+    [VeritabaniFact]
+    public async Task Ikinci_marka_kaydinin_urunu_asil_markaya_donuyor_bos_marka_listeden_dusuyor()
+    {
+        await Kaydet("Trec", "Trec Whey 100", "https://magaza.example/products/trec-whey", null);
+        var ikinci = await Kaydet("TREC NUTRİTİON", "Trec Solid Mass", "https://magaza.example/products/trec-mass", null);
+
+        await Tara("Bayi", Urun("Trec Solid Mass", "https://magaza.example/products/trec-mass", null) with { BrandName = "TREC NUTRİTİON" });
+
+        Assert.Contains(await MarkaUrunleri("Trec"), p => p.Id == ikinci.Id && p.PriceHistories.Count == 2);
+        await using var db = vt.Baglam();
+        var markalar = (await new CatalogStatsQueryService(db).GetFilterOptionsAsync()).Brands;
+        Assert.Contains("Trec", markalar);
+        Assert.DoesNotContain("TREC NUTRİTİON", markalar);
     }
 
     // İki ürünün handle'ı takas edilirse her kayıt kendi ürününde kalıyor; adres eşleşmesi kazansaydı iki

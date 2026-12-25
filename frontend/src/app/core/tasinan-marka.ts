@@ -2,8 +2,19 @@
 //
 // Provitamin 17 Ekim 2026'dan beri ProteinOcean'ı "Protein ocn" yazıyor; tarama bunu yeni bir marka sanmıştı. İki kayıt
 // 25 Aralık'ta birleşti. Erişim günlüğünde eski markanın 164 adresi vardı: indirim kodu, iki kategori ve
-// karşılaştırmalar. Yönlendirme olmadan hepsi 404'e düşerdi.
-const TASINAN_MARKALAR: ReadonlyMap<string, string> = new Map([['protein-ocn', 'proteinocean']]);
+// karşılaştırmalar. Yönlendirme olmadan hepsi 404'e düşerdi. Ötekiler de aynı gün, aynı sebeple birleşti;
+// "Kampanyalar" bir marka değil, proteinim.com'un paketlerini koyduğu etiketti.
+const TASINAN_MARKALAR: ReadonlyMap<string, string> = new Map([
+  ['protein-ocn', 'proteinocean'],
+  ['just-nutrition', 'just'],
+  ['olimp-sport-nutrition', 'olimp'],
+  ['trec-nutrition', 'trec'],
+  ['nutrever-bcaa-powder', 'nutrever'],
+  ['nutrever-creatine', 'nutrever'],
+  ['reflex', 'reflex-nutrition'],
+  ['burugge', 'brugge'],
+  ['kampanyalar', 'proteinim'],
+]);
 
 const MARKA_YOLU = /^\/marka\/([^/]+)(\/[^/]+)?\/?$/;
 const KARSILASTIRMA_YOLU = /^\/karsilastir\/([^/]+?)-vs-([^/]+?)\/?$/;

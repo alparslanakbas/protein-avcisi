@@ -110,6 +110,29 @@ public class BrandNameNormalizerTests
         Assert.Equal(beklenen, BrandNameNormalizer.Normalize(gelen));
     }
 
+    // 25 Aralık 2026: canlıda ikinci marka kaydı açmış yazımlar, kaydedildikleri hâlle.
+    [Theory]
+    [InlineData("TREC NUTRİTİON", "Trec")] // sözlükte "Trec Nutrition" vardı, noktalı İ yüzünden tanınmıyordu
+    [InlineData("OLIMP SPORT NUTRITION", "Olimp")]
+    [InlineData("NUTREVER BCAA POWDER", "Nutrever")]
+    [InlineData("nutrever creatıne", "Nutrever")]
+    [InlineData("Just Nutrition", "Just")]
+    [InlineData("REFLEX", "Reflex Nutrition")]
+    [InlineData("BURUGGE", "BRUGGE")]
+    public void IkinciKayitAcanYazimlarAsilMarkayaBaglaniyor(string gelen, string beklenen)
+    {
+        Assert.Equal(beklenen, BrandNameNormalizer.Normalize(gelen));
+        Assert.Equal(beklenen, BrandNameNormalizer.Normalize(beklenen));
+    }
+
+    [Theory]
+    [InlineData("Sci-Tech")]
+    [InlineData("Scitec")]
+    public void AyniUreticiOlduguDogrulanamayanBirlesmiyor(string gelen)
+    {
+        Assert.Equal(gelen, BrandNameNormalizer.Normalize(gelen));
+    }
+
     // Kaynağın GERÇEKTEN yeni getirdiği markalar büyük harfle geliyor;
     // katalogda karşılıkları olmadığı için katlama devreye giremez ve
     // "MONSTER ENERGY" diye kaydedilirlerdi.

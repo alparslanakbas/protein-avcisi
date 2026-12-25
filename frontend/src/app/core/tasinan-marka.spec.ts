@@ -22,6 +22,14 @@ describe('tasinanMarkaHedefi', () => {
     expect(hedef('/karsilastir/protein-ocn-vs-proteinocean')).toBe('/marka/proteinocean/indirim-kodu');
   });
 
+  it('adı yeni markanın başında geçen eski markayı da çözer', () => {
+    expect(hedef('/marka/reflex/kreatin')).toBe('/marka/reflex-nutrition/kreatin');
+    expect(hedef('/marka/reflex-nutrition/kreatin')).toBeNull();
+    expect(hedef('/karsilastir/reflex-vs-reflex-nutrition')).toBe('/marka/reflex-nutrition/indirim-kodu');
+    // İki tarafı da taşınmış çift tek yönlendirmede.
+    expect(hedef('/karsilastir/burugge-vs-trec-nutrition')).toBe('/karsilastir/brugge-vs-trec');
+  });
+
   it('sorgu parametrelerini korur', () => {
     expect(hedef('/marka/protein-ocn/indirim-kodu?utm_source=x')).toBe('/marka/proteinocean/indirim-kodu?utm_source=x');
   });

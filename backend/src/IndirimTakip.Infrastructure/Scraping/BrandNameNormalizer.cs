@@ -145,7 +145,24 @@ public static class BrandNameNormalizer
         // ALL IN ONE ..." diye geçiyor. Kanonik taraf veritabanındaki yazım
         // (kısası), çünkü marka adını değiştirmek /marka/... adresini kırar.
         ["Kingsize Nutrition"] = "Kingsize",
+
+        // 25 Aralık 2026: bayi marka alanını değiştirince ikinci kayıt açılmış yedi yazım. Aynı üretici oldukları
+        // ürün adlarından doğrulandı ("Olimp Thermo Speed", "Brugge Multivitamin"). Provitamin iki üründe marka
+        // alanına ürünün adını yazıyor ("NUTREVER BCAA POWDER"). "Sci-Tech" ile "Scitec" AYRI kaldı: tek ürünlük
+        // kolajenin Scitec'e ait olduğu doğrulanamadı.
+        ["Just Nutrition"] = "Just",
+        ["Olimp Sport Nutrition"] = "Olimp",
+        ["Nutrever BCAA Powder"] = "Nutrever",
+        ["Nutrever Creatine"] = "Nutrever",
+        ["Reflex"] = "Reflex Nutrition",
+        ["Burugge"] = "BRUGGE",
         };
+
+    // Harf, boşluk ve nokta farkı takma adı kaçırmasın: "Trec Nutrition" yukarıda yazılıydı, Provitamin
+    // "TREC NUTRİTİON" yazınca (noktalı İ) sözlük tanımadı ve ikinci bir marka oluştu.
+    private static readonly Dictionary<string, string> KatlanmisAliases = Aliases
+        .DistinctBy(a => ScrapeIngestionService.FoldBrandName(a.Key))
+        .ToDictionary(a => ScrapeIngestionService.FoldBrandName(a.Key), a => a.Value);
 
     /// <summary>
     /// Kanonik marka adı. Bilinmeyen bir ad olduğu gibi (kırpılmış) döner —
@@ -154,6 +171,9 @@ public static class BrandNameNormalizer
     public static string Normalize(string brandName)
     {
         var trimmed = brandName.Trim();
-        return Aliases.TryGetValue(trimmed, out var canonical) ? canonical : trimmed;
+        return Aliases.TryGetValue(trimmed, out var canonical)
+            || KatlanmisAliases.TryGetValue(ScrapeIngestionService.FoldBrandName(trimmed), out canonical)
+                ? canonical
+                : trimmed;
     }
 }

@@ -29,6 +29,7 @@ public sealed class ProteinimScraper(HttpClient httpClient, ILogger<ProteinimScr
     public string BaseUrl => "https://proteinim.com";
 
     private const string SellerName = "proteinim.com";
+    private const string PaketEtiketi = "Kampanyalar";
     private const int PageSize = 100;
 
     public async Task<IReadOnlyList<ScrapedProduct>> ScrapeAsync(CancellationToken cancellationToken = default)
@@ -100,17 +101,6 @@ public sealed class ProteinimScraper(HttpClient httpClient, ILogger<ProteinimScr
         var regular = ReadMinorUnitPrice(prices, "regular_price");
         var storeOld = regular > price ? regular : null;
 
-        string? brand = null;
-        if (node.TryGetProperty("brands", out var brands)
-            && brands.ValueKind == JsonValueKind.Array
-            && brands.GetArrayLength() > 0
-            && brands[0].TryGetProperty("name", out var brandName))
-        {
-            var raw = WebUtility.HtmlDecode(brandName.GetString() ?? string.Empty).Trim();
-            if (raw.Length > 0)
-                brand = BrandNameNormalizer.Normalize(raw);
-        }
-
         var image = IlkGorsel(node);
 
         bool? inStock = node.TryGetProperty("is_in_stock", out var stock)
@@ -131,9 +121,32 @@ public sealed class ProteinimScraper(HttpClient httpClient, ILogger<ProteinimScr
             Category: null,
             Price: price.Value,
             StoreOldPrice: storeOld,
-            BrandName: brand,
+            BrandName: MarkaSec(node, name),
             InStock: inStock,
             Seller: SellerName);
+    }
+
+    /// <summary>Ürünün markası; mağazanın karışık paketinde null (mağazanın kendi ürünü sayılıyor).</summary>
+    /// <remarks>
+    /// Mağaza kendi paketlerini "Kampanyalar" diye bir markaya koyuyor, içindeki ürünlerin markalarını da aynı
+    /// listede veriyor. İlk etiketi okuyan kod sitede "Kampanyalar" adında bir marka açmıştı (3 Kasım 2026, 9 paket).
+    /// </remarks>
+    private static string? MarkaSec(JsonElement node, string urunAdi)
+    {
+        if (!node.TryGetProperty("brands", out var brands) || brands.ValueKind != JsonValueKind.Array)
+            return null;
+
+        var etiketler = brands.EnumerateArray()
+            .Select(b => b.TryGetProperty("name", out var ad) ? WebUtility.HtmlDecode(ad.GetString() ?? string.Empty).Trim() : string.Empty)
+            .Where(ad => ad.Length > 0)
+            .ToList();
+        var markalar = etiketler.Where(ad => ad != PaketEtiketi).ToList();
+
+        var secilen = markalar.Count == etiketler.Count
+            ? etiketler.FirstOrDefault()
+            : markalar.Find(ad => urunAdi.StartsWith(ad, StringComparison.OrdinalIgnoreCase))
+                ?? (markalar.Count == 1 ? markalar[0] : null);
+        return secilen is null ? null : BrandNameNormalizer.Normalize(secilen);
     }
 
     /// <summary>Kayıttaki ilk görselin adresi; yoksa null.</summary>

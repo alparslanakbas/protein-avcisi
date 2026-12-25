@@ -75,6 +75,27 @@ public class ProteinimScraperTests
         Assert.Null(p.ImageUrl);
     }
 
+    // Mağaza kendi paketlerini "Kampanyalar" markasına koyuyor, içindeki markaları da aynı listede veriyor
+    // (kayıtlar 25 Aralık 2026).
+    [Theory]
+    [InlineData("Nutrever Mega Paketi", new[] { "Kampanyalar", "Multipower", "Nutrever" }, "Nutrever")]
+    [InlineData("Tatlı Krizi Paketi", new[] { "Kampanyalar", "Multipower" }, "Multipower")]
+    [InlineData("Başlangıç Paketi", new[] { "Kampanyalar", "Olimp", "Z Konzept" }, null)]
+    [InlineData("Yeni Paket", new[] { "Kampanyalar" }, null)]
+    [InlineData("Olimp BCAA Xplode", new[] { "Olimp", "Nutrend" }, "Olimp")]
+    public void PaketinMarkasiIcindekilerdenOkunuyor(string ad, string[] etiketler, string? beklenen)
+    {
+        var p = ProteinimScraper.ParseProduct(JsonSerializer.SerializeToElement(new
+        {
+            name = ad,
+            permalink = "https://proteinim.com/urun/paket/",
+            prices = new { price = "299900", currency_minor_unit = 2 },
+            brands = etiketler.Select(e => new { name = e }),
+        }))!;
+
+        Assert.Equal(beklenen, p.BrandName);
+    }
+
     [Fact]
     public void IndirimYoksaMagazaEskiFiyatiYazilmiyor()
     {
