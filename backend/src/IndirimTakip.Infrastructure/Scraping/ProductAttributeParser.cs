@@ -93,7 +93,9 @@ public static partial class ProductAttributeParser
         // "carbonox" (Olimp'in karbonhidrat tozu, 28 Eylül): Supplementler'in
         // "karbonhidrat ve jel" başlığı eşlemeden çıkınca kilo-hacim'den
         // düşecekti; aynı ürün dört bayide zaten kategorisizdi.
-        ("kilo-hacim", ["gainer", "gain", "mass", "kilo", "hacim", "bulk", "maltodextrin", "dextrose", "vitargo", "cream of rice", "carbopure", "carboloader", "pirinç unu", "muscle rice", "carbonox"]),
+        // "rice cream", "rice pudding", "pirinç krem(ası)", "flav'n rice": Cream of Rice'ın öbür yazımları (26 Aralık 2026).
+        // Satıştaki 11 ürün kategorisizdi, "Rice Cream New York Cookie" aroması yüzünden atıştırmalıktaydı.
+        ("kilo-hacim", ["gainer", "gain", "mass", "kilo", "hacim", "bulk", "maltodextrin", "dextrose", "vitargo", "cream of rice", "rice cream", "rice pudding", "pirinç krem", "flav'n rice", "carbopure", "carboloader", "pirinç unu", "muscle rice", "carbonox"]),
         // Kapsamlı kategori taraması (2026-08-17): vitamin/mineral kategorisinin
         // kendi açıklaması zaten geniş bir yelpaze tanımlıyor ("multivitaminden
         // omega-3'e, magnezyumdan çinkoya") — bu ruhla, önceden hiç bir kategoriye

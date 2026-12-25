@@ -54,7 +54,13 @@ public class YiyecekKategoriTests
     [InlineData("Bahs Öğün Tozu 600gr Proteinli Atıştırmalıklar Bahs Diğer", "protein-tozu")]
     // Pirinç unu.
     [InlineData("Muscle Rice Pirinç Kreması Çikolata 1000 g", "kilo-hacim")]
-    [InlineData("Kingsize Nutrition Rice Pudding 1500 Gr", null)]
+    [InlineData("Kingsize Nutrition Rice Pudding 1500 Gr", "kilo-hacim")]
+    [InlineData("Rice Cream (Prinç Kreması)", "kilo-hacim")]
+    [InlineData("RİCE CREAM NEW YORK COOKİE 800 GRAM", "kilo-hacim")]
+    [InlineData("Mustang Nutrition Rice Up Pirinç Kreması 750 Gr", "kilo-hacim")]
+    [InlineData("HIQ Flav'n Rice 840g", "kilo-hacim")]
+    [InlineData("Dr Pan Rice Cream - 10 Porsiyon Yulaf Ezmesi & Granola Dr Pan Diğer", "kilo-hacim")]
+    [InlineData("Big Joy Sports Rice & Whey Proteinli Pirinç Kreması 1200 Gr Vanilya", "protein-tozu")]
     public void Toz_yiyecek_sayilmiyor(string ad, string? beklenen)
     {
         Assert.Equal(beklenen, ProductAttributeParser.InferCategory(ad));

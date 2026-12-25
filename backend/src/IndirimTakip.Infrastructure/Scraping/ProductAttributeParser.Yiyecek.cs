@@ -27,7 +27,8 @@ public static partial class ProductAttributeParser
     /// sayfasındaki 50 üründen 43'ü pankek ve gofretti.
     ///
     /// Tozu söyleyen ad kalıyor; biçim orada ya aroma ("Vegan Protein Waffle Aromalı") ya setin öbür parçası
-    /// ("Whey Protein 2000 Gr + Protein Gofret"). "Rice Pudding" pirinç unu, o da yiyecek sayılmıyor.
+    /// ("Whey Protein 2000 Gr + Protein Gofret"). "Rice Pudding" ve "Rice Cream" pirinç unu, onlar da yiyecek sayılmıyor;
+    /// protein7 "Yulaf Ezmesi &amp; Granola" başlığını adın sonuna ekliyor.
     /// "Atıştırmalık" tek başına zayıf bir işaret: bayi onu soğuk kahvenin ve öğün tozunun adına da ekliyor.
     /// </summary>
     private static bool YiyecekBicimi(string normalized) =>
@@ -49,6 +50,6 @@ public static partial class ProductAttributeParser
     [GeneratedRegex(@"kahve|coffee|macchiato|latte")]
     private static partial Regex KahveAdiRegex();
 
-    [GeneratedRegex(@"whey|izole|isolate|casein|kazein|gainer|\bmass\b|creatine|kreatin|\bbcaa|\beaa\b|amino|pre-?\s?workout|kolajen|collagen|\b(?:protein|öğün)\s+tozu")]
+    [GeneratedRegex(@"whey|izole|isolate|casein|kazein|gainer|\bmass\b|creatine|kreatin|\bbcaa|\beaa\b|amino|pre-?\s?workout|kolajen|collagen|\b(?:protein|öğün)\s+tozu|\b(?:rice|oat)\s+cream")]
     private static partial Regex TozAdiRegex();
 }
