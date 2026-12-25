@@ -102,6 +102,23 @@ public class KaynakKimligiEslesmeTests(KaynakKimligiVeritabani vt) : IClassFixtu
         Assert.Equal([100, 32, 36, null], (await MarkaUrunleri("Servis A")).Select(p => p.ServingsPerPackage));
     }
 
+    // Porsiyonu yalnız ürün sayfasında yazan mağazada onu detay işi bir kez okuyor; tarama boş değerle silmiyor.
+    [VeritabaniFact]
+    public async Task Detay_isinin_okudugu_porsiyon_taramada_silinmiyor()
+    {
+        const string adres = "https://magaza.example/products/kreatin-300";
+        var urun = await Kaydet("Porsiyon A", "Kreatin 300 Gr", adres, null);
+        await using (var db = vt.Baglam())
+            await db.Products.Where(p => p.Id == urun.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.ServingSizeGrams, 3m));
+
+        await Tara("Porsiyon A", Urun("Kreatin 300 Gr", adres, null));
+        Assert.Equal(3m, Assert.Single(await MarkaUrunleri("Porsiyon A")).ServingSizeGrams);
+
+        // Kaynak kendisi verirse yenisi geçerli.
+        await Tara("Porsiyon A", Urun("Kreatin 300 Gr", adres, null) with { ServingSizeGrams = 5m });
+        Assert.Equal(5m, Assert.Single(await MarkaUrunleri("Porsiyon A")).ServingSizeGrams);
+    }
+
     // İki ürünün handle'ı takas edilirse her kayıt kendi ürününde kalıyor; adres eşleşmesi kazansaydı iki
     // ürünün fiyat geçmişi birbirine karışırdı.
     [VeritabaniFact]

@@ -414,10 +414,15 @@ public class ScrapeIngestionService(
                 // yeniden çıkarım onu ezmesin (bkz. Product.NutritionIsManual). Besin
                 // botunun etiketten okuduğu porsiyon da öyle (NutritionSource dolu):
                 // bu koşul yokken bot porsiyonu her 6 saatlik turda siliniyordu.
+                //
+                // İkisi de vermiyorsa eldeki değer kalıyor: çoğu mağazada porsiyon yalnız ürün sayfasında yazıyor, onu
+                // detay işi bir kez okuyor. Bu tur boş değerle üstüne yazınca okunan porsiyon altı saat içinde siliniyordu
+                // (25 Aralık 2026'da besin tablosu olan 369 mağaza ürününde porsiyon yoktu).
                 if (!product.NutritionIsManual && product.NutritionSource is null)
                 {
                     product.ServingSizeGrams = scraped.ServingSizeGrams
-                        ?? ProductAttributeParser.ExtractServingSizeGrams(product.Description);
+                        ?? ProductAttributeParser.ExtractServingSizeGrams(product.Description)
+                        ?? product.ServingSizeGrams;
                 }
 
                 // Sadece marka bu bilgiyi veriyorsa güncelle — vermeyen
