@@ -176,6 +176,7 @@ public class ValuePickRankerTests
         {
             Aday("GOLD Mass Gainer 3000 G + CREATORQ %100 Micronized Creatine", "3000 Gr", 2548m),
             Aday("Kingsize Nutrition Crea Carb 1000 Gr", "1000 Gr", 1099m),
+            Aday("KİNGSİZE NUTRİTİON CREA COMPLEX 750 GR", "750 Gr", 899m),
             Aday("KGT  KREATIN GLUTAMIN TAURIN 1000 Gr", "1000 Gr", 1349m),
             Aday("Mass Gainer 3000 gr - Kreatin - L-Arjinin Paketi", "3000 Gr", 3885m),
             Aday("Nois Creatine Hoopla Amino Asit 300G 30 Servis Limonata", "300 Gr", 419m),

@@ -41,7 +41,7 @@ public static partial class ProductAttributeParser
         @"(?:\bpan(?:cake|kek)|\bwaffles?\b|\bgofret|\bwafers?\b|\bgranola|\bm[üu]sli\b|\bmuesli\b|\bmakarna|\berişte|\bnoodle"
         + @"|\bcips|\bchips\b|\bcrisps\b|\bprotein\s+puffs?\b|\bpatla[ğg][ıi]|\brice\s+cakes?\b|\bçorba|\bsoups?\b|(?<!rice\s)\bpudd?ing"
         + @"|\bekme[kğ]|\btortilla|\blavaş|\bkek\s+kar[ıi]ş[ıi]m|\bproteinli\s+(?:dondurma|çikolata|kurabiye)|\bprotein\s+ice\s+cream"
-        + @"|\bspreads?\b|\bprotein\s+toplar[ıi]|\bf[ıi](?:st|nd)[ıi]k\s+kremas[ıi])(?!\w*\W+(?:aromal|flavou?r))")]
+        + @"|\bspreads?\b|\bprotein\s+(?:toplar[ıi]|layer\b|delight\b|crunchy\b)|\bf[ıi](?:st|nd)[ıi]k\s+kremas[ıi])(?!\w*\W+(?:aromal|flavou?r))")]
     private static partial Regex YiyecekAdiRegex();
 
     [GeneratedRegex(@"\bat[ıi]şt[ıi]rmal[ıi]k")]

@@ -184,9 +184,9 @@ public static partial class ValuePickRanker
     private static partial Regex ProteinTozuOlmayanRegex();
 
     // Kreatin monohidrat önerisi için karışımlar dışarıda: gainer/protein +
-    // kreatin, "Crea Carb", "Kreatin Glutamin Taurin", "Creatine ... Amino
-    // Asit".
-    [GeneratedRegex(@"gainer|\bmass\b|\bwhey\b|\bprotein\b|karbonhidrat|\bcarb\b|glutamin|taurin|bcaa|amino|arginin|arjinin")]
+    // kreatin, "Crea Carb", "Crea Complex" (12,5 g'ın 7 gramı kreatin),
+    // "Kreatin Glutamin Taurin", "Creatine ... Amino Asit".
+    [GeneratedRegex(@"gainer|\bmass\b|\bwhey\b|\bprotein\b|karbonhidrat|\bcarb\b|crea complex|glutamin|taurin|bcaa|amino|arginin|arjinin")]
     private static partial Regex KreatinKarisimiRegex();
 
     [GeneratedRegex(@"isolate|izole|\biso\b|isowhey|hydro|hidroliz")]

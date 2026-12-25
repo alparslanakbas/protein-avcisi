@@ -37,9 +37,11 @@ public class ProductAttributeParserTests
     [InlineData("BIOTIN", "vitamin")]
     [InlineData("HIQ Collagen Vitaplus 300g", "protein-tozu")]
     [InlineData("Hipro 908 Gr", "protein-tozu")]
-    // Markalı/özel karışım isimleri (isimden çıkarım değil tahmin olurdu)
-    // bilinçli olarak null kalmalı — ör. GH-UP, Smash Pro gibi.
-    [InlineData("HIQ Gh-Up 120 Kapsül", null)]
+    // Markalı/özel karışım isimleri kanıtsız girmiyor (isimden çıkarım değil
+    // tahmin olurdu); GH-UP ve Smash Pro içeriklerine bakılınca eklendi
+    // (26 Aralık 2026, bkz. UrunAdiKategoriTests).
+    [InlineData("HIQ Gh-Up 120 Kapsül", "amino-asitler")]
+    [InlineData("ULTRA FOCUS", null)]
     // İkinci tur (kullanıcı isteğiyle tüm 235 ürün tek tek incelendi):
     // markalı ama şeffaf isimler (bileşeni doğrudan taşıyanlar) eklendi.
     [InlineData("Hardline Creapure 120 Kapsül", "kreatin")]

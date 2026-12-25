@@ -27,6 +27,9 @@ public class YiyecekKategoriTests
     [InlineData("QNT LIIFE PROTEIN WAFER 35 GR 1 ADET", "QNT")]
     [InlineData("Swiss %60 Protein Ice Cream (Proteinli Dondurma)", "Swiss Nutrition")]
     [InlineData("MEAL JOY PROTEINLI ÇIKOLATA 40GR X 12 ADET", "Mealjoy")]
+    [InlineData("Protein Layer Karamel & Yerfıstığı / 18 x 50 Gr.", "Multipower")]
+    [InlineData("MULTIPOWER PROTEIN DELIGHT 35 GR 18 ADET", "Multipower")]
+    [InlineData("MR. SNACK TAHİN PROTEİN CRUNCHY 50 GR X 12 ADET", "MR. FİT")]
     // Hiçbir kategoride değildi.
     [InlineData("Granola - Fındık & Kakao (200 g)", "Fellas")]
     [InlineData("Glutensiz Müsli - Kırmızı Meyveli (270 g)", "Fellas")]
@@ -49,6 +52,7 @@ public class YiyecekKategoriTests
     // Tozun aroması.
     [InlineData("Vegan Protein Waffle Aromalı 900 g", "protein-tozu")]
     [InlineData("Protein Tozu Chocolate Chips 1000 g", "protein-tozu")]
+    [InlineData("Whey Protein Crunchy Peanut 900 g", "protein-tozu")]
     // Bayi "Proteinli Atıştırmalıklar" başlığını ada ekliyor.
     [InlineData("Bite&More Proteinli Soğuk Kahve Espresso 33gr x 10 Adet Proteinli Atıştırmalıklar", "protein-tozu")]
     [InlineData("Bahs Öğün Tozu 600gr Proteinli Atıştırmalıklar Bahs Diğer", "protein-tozu")]

@@ -103,8 +103,9 @@ public static partial class ProductAttributeParser
         // "glucoflex" (Glucosamine+Flex, HIQ'nun eklem sağlığı ürünü, mevcut
         // glucosamine ailesiyle aynı yerde), "curcumin" (zerdeçal özütü) ve
         // "spirulina" (tanınmış bir süperfood takviyesi) de eklendi.
-        // Markalı/özel karışım isimleri (GH-UP, Smash Pro, T-Prime vb.) BİLİNÇLİ
-        // OLARAK eklenmedi — isimden çıkarım değil tahmin olurdu.
+        // Markalı/özel karışım isimleri (GH-UP, Smash Pro, T-Prime vb.) burada
+        // yok; besin tablolarına bakılarak ProductAttributeParser.UrunAdi.cs'e
+        // eklendiler (26 Aralık 2026).
         ("vitamin", ["vitamin", "mineral", "magnesium", "magnezyum", "zinc", "cinko", "omega", "multivitamin", "biotin", "d3k2", "coenzyme", "ginkgo", "glutathione", "hyaluronic", "inulin", "milk thistle", "panax", "ginseng", "psyllium", "rhodiola", "saw palmetto", "selenium", "tribulus", "zma", "glucosamine", "chondroitin", "nmn", "tudca", "ester-c", "5-htp", "b-complex", "lion's mane", "maca", "iron", "chromium", "glucoflex", "curcumin", "spirulina", "coq-10", "coq10", "quercetin", "fish oil", "krill", "bromelain", "turmeric", "folat"]),
         // "bar" BİLİNÇLİ OLARAK burada YOK: alt dizi olarak arandığı için
         // "Barbekü Baharatı"yı atıştırmalık sayıyordu. Bar biçimi artık
@@ -382,7 +383,8 @@ public static partial class ProductAttributeParser
                 return category;
         }
 
-        return null;
+        // Adıyla tanınanlar: CreaBig, NOX 2, "Çinko"... (bkz. ProductAttributeParser.UrunAdi.cs)
+        return UrunAdindanKategori(productName);
     }
 
     private static string KategoriMetni(string ad) => ad.Replace('İ', 'i').ToLowerInvariant();
