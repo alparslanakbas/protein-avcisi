@@ -61,6 +61,27 @@ public partial class UrunListesiVeritabaniTests
         });
     }
 
+    // Aynı yorum sayısı aynı ürünün boyları demek: en ucuz boy tükendiyse yerine satışta olan geçiyor.
+    [VeritabaniFact]
+    public async Task One_cikan_seritte_satista_olmayan_urun_yok()
+    {
+        static Product Puanli(Product urun, int kisi)
+        {
+            (urun.RatingValue, urun.RatingCount) = (4.9m, kisi);
+            return urun;
+        }
+
+        var (a, b) = (GeciciMarka("Şerit A"), GeciciMarka("Şerit B"));
+        await GeciciUrunlerle(
+        [
+            Puanli(Gecici(a, "Şerit A 300 Gr", 100m, stok: false), 9000),
+            Puanli(Gecici(a, "Şerit A 900 Gr", 300m), 9000),
+            Puanli(Gecici(b, "Şerit B Tükendi", 100m, stok: false), 8000),
+            Puanli(Gecici(b, "Şerit B Bilinmiyor", 100m, stok: null), 7000),
+        ], async servis =>
+            Assert.Equal(["Şerit A 900 Gr", "Şerit B Bilinmiyor"], (await servis.GetPreferredProductsAsync(10)).Select(d => d.ProductName)));
+    }
+
     [VeritabaniFact]
     public async Task Yuzde_birden_az_dusus_indirim_sayilmiyor()
     {

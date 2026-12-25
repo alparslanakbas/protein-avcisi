@@ -552,6 +552,8 @@ public partial class DealsQueryService(
                 // Donmuş kayıtlar burada da gizleniyor: artık takip edilmeyen bir
                 // ürünü "öne çıkan" diye göstermek yanıltıcı olurdu.
                 && p.LatestScrapedAt >= staleSince
+                // Şerit bir öneri: alınamayan ürün önerilmiyor, yerine aynı ürünün satışta olan boyu geçiyor.
+                && p.InStock != false
                 && p.LatestPrice != null && p.ReferencePrice30 != null && p.LowestPrice30 != null
             // Aşağıdaki eşitlikler (aynı fiyatlı iki boy, yorum sayısı aynı iki ürün) bu sırayı koruyor.
             orderby p.Id
