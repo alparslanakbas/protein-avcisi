@@ -92,6 +92,14 @@ public class KaynakKimligiEslesmeTests(KaynakKimligiVeritabani vt) : IClassFixtu
             Urun("Whey 2300 Gr", "https://magaza.example/products/whey-2300", null));
 
         Assert.Equal([100, 40, 36, null], (await MarkaUrunleri("Servis A")).Select(p => p.ServingsPerPackage));
+
+        // Etiketten elle girilen sayı, sonraki taramada adındaki sayıyla ezilmiyor.
+        await using (var db = vt.Baglam())
+            await db.Products.Where(p => p.Url == "https://magaza.example/products/gainer")
+                .ExecuteUpdateAsync(s => s.SetProperty(p => p.ServingsPerPackage, 32).SetProperty(p => p.NutritionIsManual, true));
+        await Tara("Servis A", Urun("Mass Gainer 4000 gr 40 Servis", "https://magaza.example/products/gainer", null));
+
+        Assert.Equal([100, 32, 36, null], (await MarkaUrunleri("Servis A")).Select(p => p.ServingsPerPackage));
     }
 
     // İki ürünün handle'ı takas edilirse her kayıt kendi ürününde kalıyor; adres eşleşmesi kazansaydı iki

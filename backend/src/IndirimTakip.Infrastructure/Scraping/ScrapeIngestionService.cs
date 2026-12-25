@@ -422,7 +422,8 @@ public class ScrapeIngestionService(
 
                 // Sadece marka bu bilgiyi veriyorsa güncelle — vermeyen
                 // markalarda (SSN/Hardline/HIQ) mevcut değer sıfırlanmasın.
-                if (servingsPerPackage is not null)
+                // Addan okunan sayı elle girilenin üstüne yazmıyor.
+                if (scraped.ServingsPerPackage is not null || (servingsPerPackage is not null && !product.NutritionIsManual))
                     product.ServingsPerPackage = servingsPerPackage;
 
                 // Besin değeri normal taramada sadece HIQ'dan geliyor; diğer
