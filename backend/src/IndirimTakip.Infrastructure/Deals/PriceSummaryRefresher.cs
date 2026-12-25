@@ -98,6 +98,13 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
     public const decimal AyniIndirimPayi = 0.9m;
 
     /// <summary>
+    /// Olağan fiyatın yüzde birinden az düşüş indirim değil, yuvarlama: 7.220 TL'den 7.219 TL'ye inen ürün "%0 gerçek
+    /// indirim" etiketi alıyordu (25 Aralık: 350 etiketin 16'sı). Fiyat, olağan fiyatın bu katından yüksekse olağan
+    /// fiyat bugünkü fiyat sayılıyor.
+    /// </summary>
+    public const decimal EnAzIndirimPayi = 0.99m;
+
+    /// <summary>
     /// Fiyat geçmişinde bundan uzun bir ara varsa ürün o aralıktan sonra "yeniden başlamış" sayılır:
     /// olağan fiyat ve 30 günün en düşüğü yalnız aradan SONRAKİ noktalardan hesaplanır.
     /// </summary>
@@ -211,9 +218,11 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
             yeni AS (
                 SELECT son."ProductId", son."Price", son."StoreOldPrice", son."ScrapedAt",
                        pencere.en_dusuk,
-                       -- LEAST ve GREATEST NULL'u atlıyor: aday değilse `onceki` yok, olağan fiyat yoksa güncel fiyat.
+                       -- LEAST NULL'u atlıyor: aday değilse `onceki` yok. Olağan fiyat hiç yoksa ya da bugünküyle
+                       -- arasındaki fark yuvarlama kadarsa (EnAzIndirimPayi) güncel fiyat.
                        CASE WHEN pencere."ProductId" IS NULL THEN NULL
-                            ELSE GREATEST(LEAST(olagan.fiyat, onceki.fiyat), son."Price") END AS referans,
+                            WHEN son."Price" <= LEAST(olagan.fiyat, onceki.fiyat) * @enAzIndirim THEN LEAST(olagan.fiyat, onceki.fiyat)
+                            ELSE son."Price" END AS referans,
                        -- Pencerede ara varsa ürün aradan sonra yeniden başlamış: başlangıç aradan sonraki ilk
                        -- tarama, en düşük de aradan sonrasınınki (pencereninki).
                        COALESCE(bolum.baslangic, tum.ilk) AS takip_baslangici,
@@ -259,6 +268,7 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 new Npgsql.NpgsqlParameter("uzunPencere", TimeSpan.FromDays(UzunPencereGun)),
                 new Npgsql.NpgsqlParameter("uzunPay", UzunPencerePayi),
                 new Npgsql.NpgsqlParameter("ayniIndirim", AyniIndirimPayi),
+                new Npgsql.NpgsqlParameter("enAzIndirim", EnAzIndirimPayi),
                 new Npgsql.NpgsqlParameter("boslukEsigi", TimeSpan.FromHours(BoslukEsigiSaat)),
                 new Npgsql.NpgsqlParameter("simdi", simdi),
             ],

@@ -334,6 +334,10 @@ public partial class DealsQueryService(
         // bug'dı — deploy sonrası production'da bulundu). Öncelik: tam eşleşme
         // > isimle başlama > isimde geçme (bu üçü de kendi içinde en KISA/
         // spesifik isme göre); arama yoksa bu sıralama no-op.
+        //
+        // Yalnız ziyaretçi sıralama SEÇMEDİYSE. Ad uzunluğu neredeyse her ürünü ayırdığı için arkasından gelen seçim
+        // hiç etki etmiyordu: "kreatin" aramasında artan ve azalan fiyat aynı listeyi veriyordu (25 Aralık, canlıda
+        // ölçüldü). Aramaya uyan her ürün aranan sözü bir alanında taşıyor, seçilen sırada öne geçirilecek olan yok.
         var relevanceOrdered = searchTerms.Length > 0
             ? query
                 .OrderBy(r =>
@@ -347,20 +351,19 @@ public partial class DealsQueryService(
         // Kullanıcı bir sıralama seçtiyse onu uygula; seçmediyse mağaza
         // kampanyaları görünümünde mağazanın beyan ettiği indirim oranına,
         // diğer görünümlerde bizim doğruladığımız indirim oranına göre sırala.
-        // Arama varsa bu hep alaka düzeyinden SONRA (ThenBy) gelen ikincil
-        // bir sıralama.
+        // Arama varsa bu varsayılan sıra alaka düzeyinden SONRA (ThenBy) geliyor.
         var orderedQuery = sortBy switch
         {
-            "name_asc" => relevanceOrdered.ThenBy(r => r.Product.Name),
-            "name_desc" => relevanceOrdered.ThenByDescending(r => r.Product.Name),
-            "price_asc" => relevanceOrdered.ThenBy(r => r.LatestPrice).ThenBy(r => r.Product.Name),
-            "price_desc" => relevanceOrdered.ThenByDescending(r => r.LatestPrice).ThenBy(r => r.Product.Name),
+            "name_asc" => query.OrderBy(r => r.Product.Name),
+            "name_desc" => query.OrderByDescending(r => r.Product.Name),
+            "price_asc" => query.OrderBy(r => r.LatestPrice).ThenBy(r => r.Product.Name),
+            "price_desc" => query.OrderByDescending(r => r.LatestPrice).ThenBy(r => r.Product.Name),
             // Ürünün eklenme sırası: Id artan bir kimlik olduğu için
             // takibe alınma sırasını birebir veriyor. Ayrı bir tarih
             // alanı tutmaya gerek yok — ürün kaydı yalnızca ilk
             // taramada oluşuyor, sonraki taramalar onu güncelliyor.
-            "newest" => relevanceOrdered.ThenByDescending(r => r.Product.Id),
-            "oldest" => relevanceOrdered.ThenBy(r => r.Product.Id),
+            "newest" => query.OrderByDescending(r => r.Product.Id),
+            "oldest" => query.OrderBy(r => r.Product.Id),
             _ => onlyStoreDiscounted
                 ? relevanceOrdered.ThenByDescending(r => (r.LatestStoreOldPrice!.Value - r.LatestPrice!.Value) / r.LatestStoreOldPrice.Value).ThenBy(r => r.Product.Name)
                 // Referans fiyat 0 olabiliyor (bir marka ürünü 0 TL ile listelerse):
