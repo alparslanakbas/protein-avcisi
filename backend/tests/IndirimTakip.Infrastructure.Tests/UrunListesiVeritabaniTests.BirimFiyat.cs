@@ -63,6 +63,7 @@ public partial class UrunListesiVeritabaniTests
             Gecici(b, "Whey 1000 Gr + BCAA 500 Gr", 1m, boy: "1000 Gr", porsiyon: 25m),
             Gecici(b, "Collagen Powder 300 Gr", 1m, boy: "300 Gr", porsiyon: 10m),
             Gecici(b, "Bayat Whey 900 Gr", 1m, boy: "900 Gr", porsiyon: 30m, gunOnce: 5),
+            Gecici(a, "En Ucuz Whey 1000 Gr", 100m, boy: "1000 Gr", porsiyon: 25m, stok: false),
         ], async servis =>
         {
             async Task<(IEnumerable<string> Adlar, int Toplam)> Liste(string[]? markalar, string? arama, int sayfa, int boyut)
@@ -74,8 +75,9 @@ public partial class UrunListesiVeritabaniTests
             // Çikolata ve vanilya aynı ürün: tek satır, stokta olanı.
             var ilk = await Liste(null, null, 1, 3);
             Assert.Equal(["Ucuz Whey 2000 Gr", "Whey Vanilya 900 Gr", "BEYAN EDİLEN PROTEİN"], ilk.Adlar);
-            Assert.Equal(4, ilk.Toplam);
-            Assert.Equal(["Whey 450 Gr"], (await Liste(null, null, 2, 3)).Adlar);
+            Assert.Equal(5, ilk.Toplam);
+            // Servisi en ucuz olan satışta değil: sonda.
+            Assert.Equal(["Whey 450 Gr", "En Ucuz Whey 1000 Gr"], (await Liste(null, null, 2, 3)).Adlar);
             Assert.Empty((await Liste(null, null, 3, 3)).Adlar);
 
             Assert.Equal(["BEYAN EDİLEN PROTEİN", "Whey 450 Gr"], (await Liste(["Servis Markası B"], null, 1, 10)).Adlar);
@@ -106,12 +108,13 @@ public partial class UrunListesiVeritabaniTests
             async Task<IEnumerable<string>> Liste(string? kategori, params string[] terimler) =>
                 (await servis.GetPricePerGramAsync(kategori, terimler)).Select(u => u.ProductName);
 
-            Assert.Equal(["Beta Alanin Tozu", "BETA ALANİNE 300 GR"], await Liste("amino-asitler", "alanin"));
-            Assert.Equal(["Glutamin 500 Gr", "Beta Alanin Tozu", "BETA ALANİNE 300 GR"], await Liste("amino-asitler", "alanin", "GLUTAMİN"));
-            Assert.Equal(["Glutamin 500 Gr", "Beta Alanin Tozu", "BETA ALANİNE 300 GR"], await Liste("amino-asitler"));
+            // Tozun gramı daha ucuz ama satışta değil: sonda.
+            Assert.Equal(["BETA ALANİNE 300 GR", "Beta Alanin Tozu"], await Liste("amino-asitler", "alanin"));
+            Assert.Equal(["Glutamin 500 Gr", "BETA ALANİNE 300 GR", "Beta Alanin Tozu"], await Liste("amino-asitler", "alanin", "GLUTAMİN"));
+            Assert.Equal(["Glutamin 500 Gr", "BETA ALANİNE 300 GR", "Beta Alanin Tozu"], await Liste("amino-asitler"));
             Assert.Equal(["Betain 500 Gr"], await Liste(null, "betain"));
 
-            var tozu = (await servis.GetPricePerGramAsync("amino-asitler", ["alanin"]))[0];
+            var tozu = (await servis.GetPricePerGramAsync("amino-asitler", ["alanin"]))[1];
             Assert.Equal(("Gram Markası B", 300m, 300m, false), (tozu.BrandName, tozu.PackageGrams, tozu.CurrentPrice, tozu.InStock));
         });
     }

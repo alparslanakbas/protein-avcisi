@@ -338,6 +338,9 @@ public partial class DealsQueryService(
         // Yalnız ziyaretçi sıralama SEÇMEDİYSE. Ad uzunluğu neredeyse her ürünü ayırdığı için arkasından gelen seçim
         // hiç etki etmiyordu: "kreatin" aramasında artan ve azalan fiyat aynı listeyi veriyordu (25 Aralık, canlıda
         // ölçüldü). Aramaya uyan her ürün aranan sözü bir alanında taşıyor, seçilen sırada öne geçirilecek olan yok.
+        //
+        // Aynı yerde satışta olmayanlar da sona iniyor (aramada kendi alaka grubunun sonuna): sırayı biz seçtiğimizde
+        // liste bir öneri, tükenmiş ürünün indirimi kimsenin işine yaramıyor. Ziyaretçinin seçtiği sıraya dokunulmuyor.
         var relevanceOrdered = searchTerms.Length > 0
             ? query
                 .OrderBy(r =>
@@ -345,8 +348,9 @@ public partial class DealsQueryService(
                     : searchTerms.Any(t => r.Product.Name.ToLower().Replace("ı", "i").StartsWith(t)) ? 1
                     : searchTerms.Any(t => r.Product.Name.ToLower().Replace("ı", "i").Contains(t)) ? 2
                     : 3)
+                .ThenBy(r => r.Product.InStock == false)
                 .ThenBy(r => r.Product.Name.Length)
-            : query.OrderBy(r => 0);
+            : query.OrderBy(r => r.Product.InStock == false);
 
         // Kullanıcı bir sıralama seçtiyse onu uygula; seçmediyse mağaza
         // kampanyaları görünümünde mağazanın beyan ettiği indirim oranına,

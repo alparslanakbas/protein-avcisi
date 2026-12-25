@@ -29,19 +29,43 @@ public partial class UrunListesiVeritabaniTests
         });
     }
 
+    // On gün 1000 lira, sonra bugünkü fiyat.
+    private static Product Dusen(Brand marka, string ad, decimal fiyat, bool? stok = true)
+    {
+        var urun = Gecici(marka, ad, fiyat, stok: stok);
+        for (var gun = 1; gun <= 10; gun++)
+            urun.PriceHistories.Add(new PriceHistory { Price = 1000m, ScrapedAt = DateTimeOffset.UtcNow.AddDays(-gun) });
+        return urun;
+    }
+
+    // Sırayı biz seçtiğimizde liste bir öneri; stoğu bilinmeyen satılıyor sayılıyor.
+    [VeritabaniFact]
+    public async Task Satista_olmayan_urun_sirayi_biz_sectigimizde_sonda()
+    {
+        var marka = GeciciMarka("Stok Markası");
+        await GeciciUrunlerle(
+        [
+            Dusen(marka, "Stoksal", 500m, stok: false),
+            Dusen(marka, "Stoksal Var", 800m),
+            Dusen(marka, "Stoksal Bilinmiyor", 900m, stok: null),
+        ], async servis =>
+        {
+            async Task<IEnumerable<string>> Adlar(string? sira, string? arama) =>
+                (await Getir(servis, sira, null, arama, indirimli: true, sayfa: 1, boyut: 100)).Items
+                    .Where(d => d.BrandName == "Stok Markası").Select(d => d.ProductName);
+
+            Assert.Equal(["Stoksal Var", "Stoksal Bilinmiyor", "Stoksal"], await Adlar(null, null));
+            Assert.Equal(["Stoksal", "Stoksal Var", "Stoksal Bilinmiyor"], await Adlar("price_asc", null));
+            // Aramada adı birebir tutan yine başta, gerisi kendi alaka grubunda.
+            Assert.Equal(["Stoksal", "Stoksal Var", "Stoksal Bilinmiyor"], await Adlar(null, "stoksal"));
+        });
+    }
+
     [VeritabaniFact]
     public async Task Yuzde_birden_az_dusus_indirim_sayilmiyor()
     {
         var marka = GeciciMarka("Kuruş Markası");
-        Product Dusen(string ad, decimal fiyat)
-        {
-            var urun = Gecici(marka, ad, fiyat);
-            for (var gun = 1; gun <= 10; gun++)
-                urun.PriceHistories.Add(new PriceHistory { Price = 1000m, ScrapedAt = DateTimeOffset.UtcNow.AddDays(-gun) });
-            return urun;
-        }
-
-        await GeciciUrunlerle([Dusen("Bir Lira Düşen", 999m), Dusen("Yüzde Bir Düşen", 990m)], async servis =>
+        await GeciciUrunlerle([Dusen(marka, "Bir Lira Düşen", 999m), Dusen(marka, "Yüzde Bir Düşen", 990m)], async servis =>
         {
             var liste = await Getir(servis, "price_desc", null, "düşen", indirimli: false, sayfa: 1, boyut: 10);
 

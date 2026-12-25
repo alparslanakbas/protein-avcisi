@@ -106,8 +106,9 @@ public partial class DealsQueryService
             .Where(s => TabloyaGirer(s.Aday))
             .Select(s => (Satir: s, Gram: PaketGrami(s.Aday)))
             .Where(x => x.Gram is > 0)
-            .OrderBy(x => x.Satir.Aday.Fiyat / x.Gram!.Value)
-            .ThenBy(x => x.Satir.Aday.Stokta == false)
+            // En ucuz diye gösterilen satın alınabilir olmalı: satışta olmayanlar sonda (listelerdeki kural).
+            .OrderBy(x => x.Satir.Aday.Stokta == false)
+            .ThenBy(x => x.Satir.Aday.Fiyat / x.Gram!.Value)
             .ThenBy(x => x.Satir.Aday.Id)
             .Select(x => new PricePerGramDto(
                 x.Satir.Aday.Id,
@@ -136,8 +137,8 @@ public partial class DealsQueryService
             .Select(a => (Aday: a, Servis: PaketServisi(a)))
             // Tek servislik saşe bir paket değil; birden az çıkıyorsa veri zaten tutarsız.
             .Where(x => x.Servis is >= 2)
-            .OrderBy(x => x.Aday.Fiyat / x.Servis!.Value)
-            .ThenBy(x => x.Aday.Stokta == false)
+            .OrderBy(x => x.Aday.Stokta == false)
+            .ThenBy(x => x.Aday.Fiyat / x.Servis!.Value)
             // Eşitlik bozucu: sıra istekten isteğe değişirse sayfalamada ürün iki kez görünür ya da hiç görünmez.
             .ThenBy(x => x.Aday.Id)
             // Aynı ürünün aromaları ve bayileri tek satır: dokuz aroması olan bir ürün ilk sayfayı tek başına
