@@ -278,8 +278,9 @@
 
               <app-product-card-sparkline [points]="sparklineFor(deal.productId)" />
 
-              <div class="mt-auto flex items-end justify-between gap-2 pt-1">
-                <div class="flex items-baseline gap-1.5">
+              <!-- İki satır da alta kayabiliyor: telefonda uzun iki fiyat, servis fiyatını kartın dışına itiyordu. -->
+              <div class="mt-auto flex flex-wrap items-end justify-between gap-x-2 pt-1">
+                <div class="flex flex-wrap items-baseline gap-x-1.5">
                   <span class="text-[25px] font-medium tracking-[-0.025em]">{{ deal.currentPrice | number: '1.2-2' }} ₺</span>
                   @if (deal.discountPercent > 0) {
                     <span class="text-xs text-[var(--noc-neutral-500)] line-through">{{ deal.referencePrice | number: '1.2-2' }} ₺</span>
@@ -288,8 +289,8 @@
                   }
                 </div>
                 @if (pricePerServing(deal); as perServing) {
-                  <div class="text-right">
-                    <div class="text-[15px] font-medium text-[var(--noc-accent-300)]">{{ perServing | number: '1.2-2' }} ₺</div>
+                  <div class="ml-auto text-right">
+                    <div class="text-[15px] font-medium text-[var(--noc-accent)]">{{ perServing | number: '1.2-2' }} ₺</div>
                     <div class="text-[10px] text-[var(--noc-neutral-500)]">/ servis</div>
                   </div>
                 }
