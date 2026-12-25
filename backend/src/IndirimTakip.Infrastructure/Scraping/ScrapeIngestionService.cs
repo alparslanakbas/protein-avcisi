@@ -246,7 +246,7 @@ public class ScrapeIngestionService(
             // "protein" tüm ürünleri protein tozu sanmaya yol açıyordu.
             // Kaynağın yazımı değil kanonik ad: "Protein ocn" yazan bayinin ürün adlarında "Proteinocean" geçiyor.
             var brandForCategory = BrandNameNormalizer.Normalize(scraped.BrandName ?? scraper.BrandName);
-            var category = scraped.Category ?? ProductAttributeParser.InferCategory(scraped.Name, brandForCategory);
+            var category = ProductAttributeParser.KategoriSec(scraped.Category, scraped.Name, brandForCategory);
             var size = ProductAttributeParser.ExtractSize(scraped.Name);
             var flavor = ProductAttributeParser.ExtractFlavor(scraped.Name);
             var servingsPerPackage = scraped.ServingsPerPackage ?? ProductAttributeParser.ExtractServingCount(scraped.Name);

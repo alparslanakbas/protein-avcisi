@@ -35,7 +35,7 @@ export const CATEGORY_INTROS: Record<string, string> = {
   vitamin:
     'Vitamin ve mineral takviyeleri, günlük beslenmedeki eksiklikleri tamamlamak amacıyla kullanılır — multivitaminden omega-3\'e, magnezyumdan çinkoya kadar geniş bir yelpazeyi kapsar.',
   'saglikli-atistirmaliklar':
-    'Protein bar, kurabiye ve pirinç pastası gibi sağlıklı atıştırmalıklar, günlük protein/kalori hedefini pratik bir şekilde tamamlamak isteyenler için alternatif sunuyor.',
+    'Protein bar, pankek, granola, cips ve pirinç patlağı gibi sağlıklı atıştırmalıklar, günlük protein/kalori hedefini pratik bir şekilde tamamlamak isteyenler için alternatif sunuyor.',
   'l-carnitine-cla':
     'L-Carnitine ve CLA (konjuge linoleik asit), yağ metabolizmasını desteklemek amacıyla kullanılan, genellikle diyet döneminde tercih edilen takviyeler.',
 };

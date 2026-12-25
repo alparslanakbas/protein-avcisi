@@ -120,6 +120,27 @@ public class KaynakKimligiEslesmeTests(KaynakKimligiVeritabani vt) : IClassFixtu
         Assert.Equal(5m, Assert.Single(await MarkaUrunleri("Porsiyon A")).ServingSizeGrams);
     }
 
+    // Yiyecek biçimi kaynağın "protein tozu" demesini geçiyor, yöneticinin elle seçtiği kategoriyi geçmiyor.
+    [VeritabaniFact]
+    public async Task Taramada_yiyecek_kaynagin_kategorisinden_cikiyor_elle_secilen_kaliyor()
+    {
+        const string corba = "https://magaza.example/products/corba";
+        const string puding = "https://magaza.example/products/puding";
+        await Kaydet("Kategori A", "Proteinli Çorba Paketi", corba, null);
+        await Kaydet("Kategori A", "Protein Pudding 500 Gr", puding, null);
+        await using (var db = vt.Baglam())
+        {
+            await db.Products.Where(p => p.Url == corba || p.Url == puding).ExecuteUpdateAsync(s => s.SetProperty(p => p.Category, "protein-tozu"));
+            await db.Products.Where(p => p.Url == puding).ExecuteUpdateAsync(s => s.SetProperty(p => p.CategoryIsManual, true));
+        }
+
+        await Tara("Kategori A",
+            Urun("Proteinli Çorba Paketi", corba, null) with { Category = "protein-tozu" },
+            Urun("Protein Pudding 500 Gr", puding, null) with { Category = "protein-tozu" });
+
+        Assert.Equal(["saglikli-atistirmaliklar", "protein-tozu"], (await MarkaUrunleri("Kategori A")).Select(p => p.Category));
+    }
+
     // Eski okuyucunun porsiyon diye yazdığı paket ağırlığı, kaynak porsiyon vermese de taramada siliniyor ve ürün sayfası
     // yeniden okunacaklar arasına dönüyor. Farklı ürünlerden oluşan setin de tek porsiyonu ve boyu yok.
     [VeritabaniFact]

@@ -335,7 +335,7 @@ public static partial class ProductAttributeParser
         // kalıp "vitamin" anahtar kelimesiyle asla eşleşmiyordu (canlı veride
         // yüzlerce ürünün kategorisiz kalmasının gerçek sebeplerinden biriydi).
         // Elle .Replace ile düzeltiliyor, culture-sensitive ToLower'a dönmeden.
-        var normalized = productName.Replace('İ', 'i').ToLowerInvariant();
+        var normalized = KategoriMetni(productName);
 
         // ÜRÜNÜN BİÇİMİ, İÇERİĞİNDEN ÖNCE GELİR. Anahtar kelime listesi
         // sırayla taranıyor ve "protein-tozu" en başta; bu yüzden adında
@@ -359,6 +359,10 @@ public static partial class ProductAttributeParser
         if (SpreadFormRegex().IsMatch(normalized) && !normalized.Contains("whey"))
             return "saglikli-atistirmaliklar";
 
+        // Pankek, granola, cips, makarna, çorba... (bkz. ProductAttributeParser.Yiyecek.cs)
+        if (YiyecekBicimi(normalized))
+            return Atistirmalik;
+
         // ENERJİ JELİ & SPORCU İÇECEKLERİ (28 Eylül): dayanıklılık sporunda
         // antrenman SIRASINDA alınan yakıt. Bu da BİÇİMLE, içerik kelimelerinden
         // önce belirleniyor: jelin adı içindekini sayıyor ve her biri ürünü yanlış
@@ -378,6 +382,8 @@ public static partial class ProductAttributeParser
 
         return null;
     }
+
+    private static string KategoriMetni(string ad) => ad.Replace('İ', 'i').ToLowerInvariant();
 
     // Arama kutusu için eşanlamlı gruplar — CategoryKeywords'ten BİLİNÇLİ
     // OLARAK AYRI bir yapı. CategoryKeywords listeleri KATEGORİ TESPİTİ için
