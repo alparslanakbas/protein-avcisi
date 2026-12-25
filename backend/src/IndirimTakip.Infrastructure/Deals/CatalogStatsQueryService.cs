@@ -1,3 +1,4 @@
+using IndirimTakip.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace IndirimTakip.Infrastructure.Deals;
@@ -53,116 +54,67 @@ public sealed class CatalogStatsQueryService(AppDbContext db)
             .ToListAsync(cancellationToken);
     }
 
-    // Ana sayfadaki "canlı tarama şeridi" için — her istekte canlı hesaplanan
-    // özet sayılar (GetBrandComparisonAsync'teki aynı "sabit içerik değil,
-    // DB'den canlı hesapla" desende). DiscountCount/ThirtyDayLowCount, GetDealsAsync'in
-    // onlyDiscounted / IsAtThirtyDayLow ile AYNI referans pencere mantığını kullanır,
-    // sadece burada tek bir toplu geçişte sayılıyor.
-    public async Task<HomepageStatsDto> GetHomepageStatsAsync(int referenceWindowDays = 30, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Listelerin gösterdiği ürünler: markası aktif ve hâlâ taranıyor (donmuş/hayalet kayıtlar gizli, bkz.
+    /// StaleThreshold). Fiyatları her taramadan sonra yazılan özet kolonlarında (<see cref="PriceSummaryRefresher"/>).
+    /// </summary>
+    private IQueryable<Product> GuncelUrunler()
     {
-        var referenceSince = DateTimeOffset.UtcNow.AddDays(-referenceWindowDays);
-        var ozetiKullan = referenceWindowDays == PriceSummaryRefresher.WindowDays;
         var staleSince = DateTimeOffset.UtcNow.Subtract(DealsQueryService.StaleThreshold);
+        return db.Products.AsNoTracking().Where(p => p.Brand!.IsActive && p.LatestScrapedAt >= staleSince);
+    }
 
-        // Donmuş/hayalet ürünleri gizle — bkz. StaleThreshold üzerindeki yorum.
-        var activeProducts = (
-            from p in db.Products
-            join b in db.Brands on p.BrandId equals b.Id
-            where b.IsActive && p.PriceHistories.OrderByDescending(ph => ph.ScrapedAt).Select(ph => ph.ScrapedAt).FirstOrDefault() >= staleSince
-            select p).AsNoTracking();
+    // Listelerin indirim süzgeci ve "son 30 günün en düşüğü" rozetiyle aynı koşullar.
+    private static IQueryable<Product> Indirimliler(IQueryable<Product> urunler) =>
+        urunler.Where(p => p.LatestPrice < p.ReferencePrice30);
 
-        var totalProducts = await activeProducts.CountAsync(cancellationToken);
+    private static IQueryable<Product> OtuzGununDibindekiler(IQueryable<Product> urunler) =>
+        urunler.Where(p => p.LatestPrice <= p.LowestPrice30 && p.LowestPrice30 < p.ReferencePrice30);
 
-        // Önceden burada tüm aktif ürünlerin Latest/ReferencePrice/ThirtyDayLowPrice'ı
-        // ToListAsync ile .NET tarafına çekilip rows.Count(...) ile bellekte sayılıyordu
-        // — ana sayfa her yüklendiğinde ~600 satır ağdan geçiyordu. Artık statsQuery
-        // sadece bir IQueryable projeksiyonu (henüz SQL'e çevrilmedi), iki CountAsync
-        // çağrısı bunun üzerine kendi WHERE'ini ekleyip sayımı veritabanında yaptırıyor
-        // — ağdan sadece iki tamsayı geçiyor.
-        var statsQuery = activeProducts.Select(p => new
-        {
-            Latest = p.PriceHistories.OrderByDescending(ph => ph.ScrapedAt).Select(ph => (decimal?)ph.Price).FirstOrDefault(),
-            // Referans listelerle aynı: özetteki olağan fiyat, özet yoksa
-            // pencerenin en yükseği (bkz. PriceSummaryRefresher).
-            ReferencePrice = (ozetiKullan ? p.ReferencePrice30 : null)
-                ?? p.PriceHistories.Where(ph => ph.ScrapedAt >= referenceSince).Max(ph => (decimal?)ph.Price),
-            ThirtyDayLowPrice = p.PriceHistories.Where(ph => ph.ScrapedAt >= referenceSince).Min(ph => (decimal?)ph.Price),
-        });
+    // Ana sayfadaki "canlı tarama şeridi" için özet sayılar. Sayımı veritabanı yapıyor, ağdan yalnız sayılar geçiyor.
+    //
+    // Son fiyat ile pencerenin en yükseği ve en düşüğü her ürün için PriceHistories'ten aranıyordu: canlıda 4,2 sn
+    // (25 Aralık, 2,1 milyon satır). Önbellek bir saatte doluyor, taramalar altı saatte bir; arada önbelleğe düşen
+    // ziyaretçi bunu bekliyordu. Özet kolonlarından ~10 ms, üstelik listelerle ayrışamıyor.
+    public async Task<HomepageStatsDto> GetHomepageStatsAsync(CancellationToken cancellationToken = default)
+    {
+        var urunler = GuncelUrunler();
 
-        var discountCount = await statsQuery.CountAsync(
-            r => r.Latest != null && r.ReferencePrice != null && r.Latest < r.ReferencePrice,
-            cancellationToken);
-        var thirtyDayLowCount = await statsQuery.CountAsync(
-            r => r.Latest != null && r.ThirtyDayLowPrice != null && r.ReferencePrice != null
-                 && r.Latest <= r.ThirtyDayLowPrice && r.ThirtyDayLowPrice < r.ReferencePrice,
-            cancellationToken);
-        var lastScanAt = await db.PriceHistories.MaxAsync(ph => (DateTimeOffset?)ph.ScrapedAt, cancellationToken);
-
-        return new HomepageStatsDto(totalProducts, discountCount, thirtyDayLowCount, lastScanAt);
+        return new HomepageStatsDto(
+            await urunler.CountAsync(cancellationToken),
+            await Indirimliler(urunler).CountAsync(cancellationToken),
+            await OtuzGununDibindekiler(urunler).CountAsync(cancellationToken),
+            await db.Products.MaxAsync(p => p.LatestScrapedAt, cancellationToken));
     }
 
     // Marka sayfasına özgün, kendi verimize dayanan istatistik bölümü için —
-    // GetHomepageStatsAsync'in aynı "sadece iki CountAsync, hiç satır çekme"
-    // desende marka filtreli hali. Rakip analizinde marka sayfalarının
-    // (bizde ve rakipte) en zayıf halka olduğu görüldü — marka hakkında
-    // kopyalanmış bir tarihçe/vizyon metni yerine, sadece bizde olan gerçek
-    // veriyi (indirim sıklığı/derinliği) göstermek tercih edildi.
+    // GetHomepageStatsAsync'in marka filtreli hali. Rakip analizinde marka
+    // sayfalarının (bizde ve rakipte) en zayıf halka olduğu görüldü — marka
+    // hakkında kopyalanmış bir tarihçe/vizyon metni yerine, sadece bizde olan
+    // gerçek veriyi (indirim sıklığı/derinliği) göstermek tercih edildi.
     // category verilirse istatistikler markanın YALNIZCA o kategorideki
     // ürünleriyle hesaplanır — marka × kategori sayfaları bu şekilde kendi
     // verisine kavuşuyor.
     public async Task<BrandStatsDto> GetBrandStatsAsync(
-        string brandName, int referenceWindowDays = 30, string? category = null, CancellationToken cancellationToken = default)
+        string brandName, string? category = null, CancellationToken cancellationToken = default)
     {
-        var referenceSince = DateTimeOffset.UtcNow.AddDays(-referenceWindowDays);
-        var ozetiKullan = referenceWindowDays == PriceSummaryRefresher.WindowDays;
-        var staleSince = DateTimeOffset.UtcNow.Subtract(DealsQueryService.StaleThreshold);
+        var urunler = GuncelUrunler()
+            .Where(p => p.Brand!.Name == brandName && (category == null || p.Category == category));
 
-        var activeProducts = (
-            from p in db.Products
-            join b in db.Brands on p.BrandId equals b.Id
-            where b.IsActive && b.Name == brandName
-                  && (category == null || p.Category == category)
-                  && p.PriceHistories.OrderByDescending(ph => ph.ScrapedAt).Select(ph => ph.ScrapedAt).FirstOrDefault() >= staleSince
-            select p).AsNoTracking();
-
-        var totalProducts = await activeProducts.CountAsync(cancellationToken);
-
-        var statsQuery = activeProducts.Select(p => new
-        {
-            Latest = p.PriceHistories.OrderByDescending(ph => ph.ScrapedAt).Select(ph => (decimal?)ph.Price).FirstOrDefault(),
-            // Referans listelerle aynı: özetteki olağan fiyat, özet yoksa
-            // pencerenin en yükseği (bkz. PriceSummaryRefresher).
-            ReferencePrice = (ozetiKullan ? p.ReferencePrice30 : null)
-                ?? p.PriceHistories.Where(ph => ph.ScrapedAt >= referenceSince).Max(ph => (decimal?)ph.Price),
-            ThirtyDayLowPrice = p.PriceHistories.Where(ph => ph.ScrapedAt >= referenceSince).Min(ph => (decimal?)ph.Price),
-        });
-
-        var discountedQuery = statsQuery.Where(r => r.Latest != null && r.ReferencePrice != null && r.Latest < r.ReferencePrice);
-        var discountCount = await discountedQuery.CountAsync(cancellationToken);
+        var totalProducts = await urunler.CountAsync(cancellationToken);
+        var discountCount = await Indirimliler(urunler).CountAsync(cancellationToken);
         var averageDiscountPercent = discountCount > 0
             ? Math.Round(
-                await discountedQuery.AverageAsync(r => (double)((r.ReferencePrice!.Value - r.Latest!.Value) / r.ReferencePrice.Value * 100), cancellationToken),
+                await Indirimliler(urunler).AverageAsync(
+                    p => (double)((p.ReferencePrice30!.Value - p.LatestPrice!.Value) / p.ReferencePrice30.Value * 100), cancellationToken),
                 1)
             : (double?)null;
-
-        var thirtyDayLowCount = await statsQuery.CountAsync(
-            r => r.Latest != null && r.ThirtyDayLowPrice != null && r.ReferencePrice != null
-                 && r.Latest <= r.ThirtyDayLowPrice && r.ThirtyDayLowPrice < r.ReferencePrice,
-            cancellationToken);
+        var thirtyDayLowCount = await OtuzGununDibindekiler(urunler).CountAsync(cancellationToken);
 
         var lastScanAt = totalProducts > 0
-            ? await (from p in db.Products
-                     join b in db.Brands on p.BrandId equals b.Id
-                     where b.Name == brandName
-                     from ph in p.PriceHistories
-                     select (DateTimeOffset?)ph.ScrapedAt)
-                .MaxAsync(cancellationToken)
+            ? await db.Products.Where(p => p.Brand!.Name == brandName).MaxAsync(p => p.LatestScrapedAt, cancellationToken)
             : null;
-
-        var averagePrice = totalProducts > 0
-            ? await statsQuery.Where(r => r.Latest != null)
-                .AverageAsync(r => (decimal?)r.Latest, cancellationToken)
-            : null;
+        var averagePrice = await urunler.AverageAsync(p => p.LatestPrice, cancellationToken);
 
         return new BrandStatsDto(
             totalProducts, discountCount, thirtyDayLowCount, averageDiscountPercent, lastScanAt,

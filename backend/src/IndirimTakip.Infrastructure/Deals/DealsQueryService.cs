@@ -393,24 +393,24 @@ public partial class DealsQueryService(
             pageRows = [.. pageRows.OrderBy(r => degerSirasi.IndexOf(r.Product.Id))];
 
         var items = pageRows
-            .Select(r => new DealRow(
-                r.Product, r.BrandName,
-                // DealRow bir PriceHistory bekliyor; özet dalında ortada gerçek
-                // bir satır yok, alanlardan kuruluyor. MapToDealDto yalnızca üç
-                // alanı okuyor (Price, StoreOldPrice, ScrapedAt).
-                new PriceHistory
-                {
-                    ProductId = r.Product.Id,
-                    Price = r.LatestPrice!.Value,
-                    StoreOldPrice = r.LatestStoreOldPrice,
-                    ScrapedAt = r.LatestScrapedAt!.Value,
-                },
+            .Select(r => Satir(
+                r.Product, r.BrandName, r.LatestPrice!.Value, r.LatestStoreOldPrice, r.LatestScrapedAt!.Value,
                 r.ReferencePrice!.Value, r.ThirtyDayLowPrice!.Value))
             .Select(MapToDealDto)
             .ToList();
 
         return new PagedResult<DealDto>(items, totalCount, page, pageSize);
     }
+
+    // DealRow bir PriceHistory bekliyor; özet kolonlarında gerçek bir satır yok,
+    // değerlerden kuruluyor. MapToDealDto yalnızca üç alanını okuyor (Price,
+    // StoreOldPrice, ScrapedAt).
+    private static DealRow Satir(
+        Product urun, string marka, decimal fiyat, decimal? magazaEskiFiyati, DateTimeOffset tarama,
+        decimal olaganFiyat, decimal otuzGununDibi) =>
+        new(urun, marka,
+            new PriceHistory { ProductId = urun.Id, Price = fiyat, StoreOldPrice = magazaEskiFiyati, ScrapedAt = tarama },
+            olaganFiyat, otuzGununDibi);
 
     // Ürün detay sayfası (/urun/:id) için tekil ürün sorgusu — hem paylaşılan
     // bir linkle direkt gelen ziyaretçide hem SSR'da (liste henüz yüklenmemiş
@@ -531,11 +531,12 @@ public partial class DealsQueryService(
     //
     // Puanı olmayan ürünler listeye hiç girmiyor: uydurma bir varsayılan
     // puan üretmiyoruz. Şu an yalnızca yorum toplayan markalarda veri var.
-    public async Task<IReadOnlyList<DealDto>> GetPreferredProductsAsync(
-        int count, int referenceWindowDays = 30, CancellationToken cancellationToken = default)
+    //
+    // Fiyatlar listelerdeki gibi özet kolonlarından. Puanlı her ürün için
+    // PriceHistories'te aramak canlıda 3,5 sn sürüyordu (25 Aralık) ve ana sayfa
+    // önbellek her boşaldığında onu bekliyordu.
+    public async Task<IReadOnlyList<DealDto>> GetPreferredProductsAsync(int count, CancellationToken cancellationToken = default)
     {
-        var referenceSince = DateTimeOffset.UtcNow.AddDays(-referenceWindowDays);
-        var ozetiKullan = referenceWindowDays == PriceSummaryRefresher.WindowDays;
         var staleSince = DateTimeOffset.UtcNow - StaleThreshold;
 
         var rows = await (
@@ -544,21 +545,13 @@ public partial class DealsQueryService(
             where b.IsActive
                 && p.RatingValue >= MinimumRatingValue
                 && p.RatingCount != null
-            select new
-            {
-                Product = p,
-                BrandName = b.Name,
-                Latest = p.PriceHistories.OrderByDescending(ph => ph.ScrapedAt).FirstOrDefault(),
-                ReferencePrice = (ozetiKullan ? p.ReferencePrice30 : null) ?? p.PriceHistories
-                    .Where(ph => ph.ScrapedAt >= referenceSince)
-                    .Max(ph => (decimal?)ph.Price),
-                ThirtyDayLowPrice = p.PriceHistories
-                    .Where(ph => ph.ScrapedAt >= referenceSince)
-                    .Min(ph => (decimal?)ph.Price),
-            })
-            // Donmuş kayıtlar burada da gizleniyor: artık takip edilmeyen bir
-            // ürünü "öne çıkan" diye göstermek yanıltıcı olurdu.
-            .Where(r => r.Latest != null && r.Latest.ScrapedAt >= staleSince)
+                // Donmuş kayıtlar burada da gizleniyor: artık takip edilmeyen bir
+                // ürünü "öne çıkan" diye göstermek yanıltıcı olurdu.
+                && p.LatestScrapedAt >= staleSince
+                && p.LatestPrice != null && p.ReferencePrice30 != null && p.LowestPrice30 != null
+            // Aşağıdaki eşitlikler (aynı fiyatlı iki boy, yorum sayısı aynı iki ürün) bu sırayı koruyor.
+            orderby p.Id
+            select new { Product = p, BrandName = b.Name })
             .AsNoTracking()
             .ToListAsync(cancellationToken);
 
@@ -568,7 +561,6 @@ public partial class DealsQueryService(
         // "sorguyu materialize et, sonra şekillendir" kalıbı (bkz. DealRow
         // yorumu) burada da geçerli.
         var shaped = rows
-            .Where(r => r.ReferencePrice != null && r.ThirtyDayLowPrice != null)
             // Aynı ürünün boy/aroma varyantları markanın yorum havuzunu
             // PAYLAŞIYOR: HIQ High Pro+'ın 300g/510g/900g/2Kg kayıtlarının
             // dördü de "3022 yorum" gösteriyor. Hepsini basmak vitrini aynı
@@ -576,7 +568,7 @@ public partial class DealsQueryService(
             // bu varyantları güvenilir biçimde grupluyor; her gruptan en ucuz
             // olanı alıyoruz (ziyaretçi için en kullanışlı giriş noktası).
             .GroupBy(r => (r.Product.BrandId, r.Product.RatingCount))
-            .Select(g => g.OrderBy(r => r.Latest!.Price).First())
+            .Select(g => g.OrderBy(r => r.Product.LatestPrice).First())
             .OrderByDescending(r => r.Product.RatingCount)
             .ThenByDescending(r => r.Product.RatingValue)
             .ToList();
@@ -598,7 +590,7 @@ public partial class DealsQueryService(
             .OrderByDescending(g => g[0].Product.RatingCount)
             .ToList();
 
-        var selected = new List<DealRow>();
+        var selected = new List<DealDto>();
         for (var round = 0; selected.Count < count; round++)
         {
             var addedThisRound = false;
@@ -607,8 +599,10 @@ public partial class DealsQueryService(
                 if (selected.Count >= count) break;
                 if (round >= brandProducts.Count) continue;
 
-                var r = brandProducts[round];
-                selected.Add(new DealRow(r.Product, r.BrandName, r.Latest!, r.ReferencePrice!.Value, r.ThirtyDayLowPrice!.Value));
+                var p = brandProducts[round].Product;
+                selected.Add(MapToDealDto(Satir(
+                    p, brandProducts[round].BrandName, p.LatestPrice!.Value, p.LatestStoreOldPrice, p.LatestScrapedAt!.Value,
+                    p.ReferencePrice30!.Value, p.LowestPrice30!.Value)));
                 addedThisRound = true;
             }
 
@@ -616,7 +610,7 @@ public partial class DealsQueryService(
             if (!addedThisRound) break;
         }
 
-        return selected.Select(MapToDealDto).ToList();
+        return selected;
     }
 
     // Marka × kategori kesişim sayfaları (/marka/:brand/:category) için —
