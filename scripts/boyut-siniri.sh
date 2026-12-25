@@ -21,7 +21,7 @@ declare -A TAVAN=(
   # tek tanım listesinden çiziliyor (urun-filtreleri.ts), yeni filtre buraya satır eklemiyor.
   [frontend/src/app/yonetim-page/yonetim-page.html]=1538
   # deals-list: +2 satır (27 Ekim), liste yüklenemeyince SSR 503 (200'lü boş sayfa önbelleğe giriyordu).
-  [frontend/src/app/deals-list/deals-list.ts]=1107
+  [frontend/src/app/deals-list/deals-list.ts]=1096
   [frontend/src/app/yonetim-page/yonetim-page.ts]=897
 )
 # DealsQueryService.cs 20 Ekim'de 779 satıra indi (karşılaştırma ayrı dosyaya taşındı):
