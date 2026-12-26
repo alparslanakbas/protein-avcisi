@@ -26,7 +26,13 @@ docker compose up -d caddy
 # Caddyfile dizin olarak bağlandığı için dosya güncel, ama Caddy
 # bellekteki yapılandırmayla çalışmaya devam ediyor; reload
 # kesintisiz devralmasını sağlıyor.
-docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+# Döngü: Caddy'nin sürümü değiştiyse konteyner az önce yeniden oluştu ve
+# yönetim ucu daha açılmadan gelen reload, sağlam bir yayını düşürürdü.
+for i in $(seq 1 10); do
+  docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile && break
+  [ "$i" = 10 ] && exit 1
+  sleep 1
+done
 
 # Deploy'un GERÇEKTEN çalıştığını kanıtla. Bu adım olmadan
 # workflow, canlıda eski kod dururken bile yeşil görünüyordu.
