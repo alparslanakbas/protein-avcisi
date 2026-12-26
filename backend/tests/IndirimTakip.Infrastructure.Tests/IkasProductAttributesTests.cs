@@ -72,6 +72,45 @@ public class IkasProductAttributesTests
         Assert.NotNull(IkasProductAttributes.ValueOf(attributes, "besin"));
     }
 
+    // Swiss Nutrition'ın 26 Aralık 2026'daki sayfası: ikas'ın yeni temasında blok da kökü de farklı, JSON'un ardından
+    // noktalı virgül geliyor. Okuyucu burada iki ay "tablo yok" dedi.
+    [Fact]
+    public void YeniIkasTemasininVeriBloguOkunuyor()
+    {
+        const string sayfa = """
+            <html><head><script>window.dataLayer = window.dataLayer || [];</script></head><body>
+            <script id="__IKAS_DATA__">
+                  window.__IKAS_DATA__ = {"pageType":"PRODUCT","pageSpecificData":{"description":"\u003cp\u003eMetin\u003c/p\u003e","attributes":[
+                    {"productAttribute":{"name":"Besin İçeriği","type":"HTML","tableTemplate":null},"value":"\u003ctable\u003e\u003c/table\u003e"},
+                    {"productAttribute":{"name":"Tat","type":"NUMERIC"},"value":"99"}
+                  ]},"pageParams":{},"themePageTypes":["INDEX","PRODUCT"]};
+            </script></body></html>
+            """;
+
+        var attributes = IkasProductAttributes.Read(sayfa);
+
+        Assert.Equal(2, attributes.Count);
+        Assert.Equal("<table></table>", IkasProductAttributes.ValueOf(attributes, "besin"));
+        Assert.Equal("<p>Metin</p>", IkasProductAttributes.Description(sayfa));
+    }
+
+    // Grizzone'un yılbaşı sahnesi (26 Aralık 2026): mağazanın kendi betiği gerçek bloktan ÖNCE bu adı anıyor. Arama adın
+    // geçtiği ilk yerden başlayınca betiğin gövdesi JSON sanılıyor, sekiz yeni ürünün tablosu okunmuyordu.
+    [Fact]
+    public void MagazaninKendiBetigiVeriBloguSanilmiyor()
+    {
+        const string betik = """
+            <script>(function () {
+              var N = window.__NEXT_DATA__ || {}, w = innerWidth > 11 ? 92 : 112;
+              new DOMParser().parseFromString(h, 'text/html').getElementById('__NEXT_DATA__').textContent;
+            })();</script>
+            """;
+
+        var attributes = IkasProductAttributes.Read(SayfaHtml.Replace("<html><body>", "<html><body>" + betik));
+
+        Assert.Equal(4, attributes.Count);
+    }
+
     [Fact]
     public void NextDataYoksaBosDonuyor()
     {

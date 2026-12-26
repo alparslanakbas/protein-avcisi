@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.RegularExpressions;
-using HtmlAgilityPack;
 using IndirimTakip.Core.Scraping;
 using IndirimTakip.Infrastructure.Scraping.ProteinOcean;
 
@@ -93,30 +92,10 @@ public partial class GncScraper(HttpClient httpClient) : IBrandScraper, IProduct
     public async Task<ProductDetails> FetchDetailsAsync(string productUrl, CancellationToken cancellationToken = default)
     {
         var html = await httpClient.GetStringAsync(productUrl, cancellationToken);
-        var attributes = IkasProductAttributes.Read(html);
 
-        // Önce "besin" adlı bir alan varsa o (protein tozu gibi ürünlerde),
-        // yoksa etken madde tablosu.
-        var tabloHtml = IkasProductAttributes.ValueOf(attributes, "besin")
-            ?? IkasProductAttributes.ValueOf(attributes, "içindekiler");
-
-        if (string.IsNullOrWhiteSpace(tabloHtml))
-            return new ProductDetails(null, null, null);
-
-        var doc = new HtmlDocument();
-        doc.LoadHtml(tabloHtml);
-
-        var nutritionJson = NutritionParser.BuildNutritionJson(
-            HtmlNutritionExtractor.FromMultiColumnTable(doc.DocumentNode));
-
-        return new ProductDetails(
-            Description: null,
-            NutritionJson: nutritionJson,
-            ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
-            ServingSizeGrams: nutritionJson is null
-                ? null
-                : NutritionServingParser.Grams(HtmlNutritionExtractor.MultiColumnPortionHeader(doc.DocumentNode)),
-            ServingsPerPackage: null);
+        // Protein tozu gibi ürünlerde "besin" adlı alan var, kapsüllerde etken madde tablosu.
+        var (nutritionJson, protein, porsiyon) = IkasProductAttributes.BesinTablosu(html);
+        return new ProductDetails(null, nutritionJson, protein, porsiyon, ServingsPerPackage: null);
     }
 
     public async Task<IReadOnlyList<ScrapedProduct>> ScrapeAsync(CancellationToken cancellationToken = default)

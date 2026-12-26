@@ -1,4 +1,3 @@
-using HtmlAgilityPack;
 using IndirimTakip.Core.Scraping;
 using Microsoft.Extensions.Logging;
 
@@ -43,9 +42,9 @@ public sealed class GrizzoneScraper(HttpClient httpClient, ILogger<GrizzoneScrap
     /// ("Besin Öğeleri = 1 Porsiyon (5 g)" — içinde sayı olduğu için
     /// süzgeçten geçerdi).
     ///
-    /// <b>Porsiyon kaynağın kendi alanlarından, uydurma yok:</b> "Ölçek /
-    /// Gram" ve "Servis Adedi" ayrı TEXT alanları olarak geliyor. Bunlar
-    /// yoksa porsiyon tablo başlığından okunuyor ("1 Porsiyon (5 g)").
+    /// <b>Porsiyon kaynağın kendi beyanından, uydurma yok:</b> önce tablo başlığı ("1 Porsiyon (5 g)"), o yazmıyorsa
+    /// "Ölçek / Gram" alanı. Sıra önemli: protein tablodan geliyor, porsiyonu da onunki olmalı. GH Factors Gainer'da
+    /// tablo 100 g'lık porsiyon için, ölçek 50 g; aromalı kreatinde alan 6 diyor, tablo da paket de (420 g, 60 servis) 7.
     ///
     /// Açıklama çekilmiyor — normal taramada schema.org'dan geliyor.
     /// </remarks>
@@ -54,24 +53,22 @@ public sealed class GrizzoneScraper(HttpClient httpClient, ILogger<GrizzoneScrap
         var html = await Http.GetStringAsync(productUrl, cancellationToken);
         var attributes = IkasProductAttributes.Read(html);
 
-        var besinHtml = IkasProductAttributes.ValueOf(attributes, "besin");
-        if (string.IsNullOrWhiteSpace(besinHtml))
+        var (nutritionJson, protein, porsiyon) = IkasProductAttributes.BesinTablosu(html);
+        if (nutritionJson is null)
             return new ProductDetails(null, null, null);
-
-        var doc = new HtmlDocument();
-        doc.LoadHtml(besinHtml);
-
-        var nutritionJson = NutritionParser.BuildNutritionJson(
-            HtmlNutritionExtractor.FromMultiColumnTable(doc.DocumentNode));
-
-        var olcek = NutritionServingParser.Grams(IkasProductAttributes.ValueOf(attributes, "ölçek"))
-            ?? NutritionServingParser.Grams(HtmlNutritionExtractor.MultiColumnPortionHeader(doc.DocumentNode));
 
         return new ProductDetails(
             Description: null,
             NutritionJson: nutritionJson,
-            ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
-            ServingSizeGrams: olcek,
+            ProteinPerServingGrams: protein,
+            ServingSizeGrams: porsiyon ?? OlcekGrami(IkasProductAttributes.ValueOf(attributes, "ölçek")),
             ServingsPerPackage: NutritionServingParser.Count(IkasProductAttributes.ValueOf(attributes, "servis adedi")));
     }
+
+    // Alanın adı "Ölçek / Gram": değer çoğunlukla birimsiz ("50"), bazen birimli ("30gr", "2 Ölçek 21 gr").
+    private static decimal? OlcekGrami(string? deger) =>
+        NutritionServingParser.Grams(deger)
+        ?? (deger?.Trim() is { Length: > 0 } sayi && sayi.All(c => char.IsAsciiDigit(c) || c is ',' or '.')
+            ? NutritionServingParser.Grams(sayi + " g")
+            : null);
 }

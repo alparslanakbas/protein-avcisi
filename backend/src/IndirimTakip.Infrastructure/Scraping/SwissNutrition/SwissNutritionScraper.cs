@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using HtmlAgilityPack;
 using IndirimTakip.Core.Scraping;
 using IndirimTakip.Infrastructure.Scraping.ProteinOcean;
 
@@ -105,7 +104,7 @@ public class SwissNutritionScraper(HttpClient httpClient) : IBrandScraper, IProd
 
 
     /// <summary>
-    /// Besin değeri — <c>__NEXT_DATA__</c> içindeki "Besin İçeriği" alanından.
+    /// Besin değeri — sayfanın veri bloğundaki "Besin İçeriği" ya da "Ürün İçeriği" alanından.
     /// </summary>
     /// <remarks>
     /// <b>ALAN ADI YANILTICI, İÇERİĞE BAKILIYOR.</b> ProteinOcean'da aynı
@@ -129,24 +128,8 @@ public class SwissNutritionScraper(HttpClient httpClient) : IBrandScraper, IProd
     public async Task<ProductDetails> FetchDetailsAsync(string productUrl, CancellationToken cancellationToken = default)
     {
         var html = await httpClient.GetStringAsync(productUrl, cancellationToken);
-        var besinHtml = IkasProductAttributes.ValueOf(IkasProductAttributes.Read(html), "besin");
-        if (string.IsNullOrWhiteSpace(besinHtml))
-            return new ProductDetails(null, null, null);
-
-        var doc = new HtmlDocument();
-        doc.LoadHtml(besinHtml);
-
-        var nutritionJson = NutritionParser.BuildNutritionJson(
-            HtmlNutritionExtractor.FromMultiColumnTable(doc.DocumentNode));
-
-        return new ProductDetails(
-            Description: null,
-            NutritionJson: nutritionJson,
-            ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
-            ServingSizeGrams: nutritionJson is null
-                ? null
-                : NutritionServingParser.Grams(HtmlNutritionExtractor.MultiColumnPortionHeader(doc.DocumentNode)),
-            ServingsPerPackage: null);
+        var (nutritionJson, protein, porsiyon) = IkasProductAttributes.BesinTablosu(html);
+        return new ProductDetails(null, nutritionJson, protein, porsiyon, ServingsPerPackage: null);
     }
 
     public async Task<IReadOnlyList<ScrapedProduct>> ScrapeAsync(CancellationToken cancellationToken = default)

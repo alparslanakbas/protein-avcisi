@@ -65,10 +65,7 @@ public class MusclePumpNutritionTests
     [Fact]
     public void PorsiyonBuyuklugu_SutunBasligindanOkunuyor()
     {
-        var baslik = HtmlNutritionExtractor.MultiColumnPortionHeader(Kok(GercekTablo));
-
-        Assert.Equal("30gr İÇİN", baslik);
-        Assert.Equal(30m, NutritionServingParser.Grams(baslik));
+        Assert.Equal(30m, HtmlNutritionExtractor.MultiColumnNutrition(Kok(GercekTablo)).PorsiyonGram);
     }
 
     // Protein satırı yüzde sütunundan okunsaydı 43 g çıkardı — makul
@@ -125,7 +122,7 @@ public class MusclePumpNutritionTests
         Assert.Equal("30 g", tablo["Protein"]);
         Assert.Equal("115.5 g", tablo["Karbonhidrat"]);
         Assert.DoesNotContain("Besin Ögeleri", tablo.Keys);
-        Assert.Equal("150 g", HtmlNutritionExtractor.MultiColumnPortionHeader(Kok(basliklaBaslayan)));
+        Assert.Equal(150m, HtmlNutritionExtractor.MultiColumnNutrition(Kok(basliklaBaslayan)).PorsiyonGram);
     }
 
     [Fact]

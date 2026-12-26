@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Text.RegularExpressions;
 using IndirimTakip.Core.Scraping;
 
@@ -313,55 +312,25 @@ public partial class ProteinOceanScraper(HttpClient httpClient) : IBrandScraper,
     private static string Katla(string text) =>
         text.Replace('İ', 'i').Replace('I', 'ı').ToLowerInvariant();
 
-    // __NEXT_DATA__ içindeki props.pageProps.pageSpecificData.attributes dizisi
+    // Sayfanın veri bloğundaki pageSpecificData.attributes dizisi
     // — her eleman productAttribute.type ile HTML/TABLE tipini belirtiyor.
     // Sadece HTML olanları (Açıklama/Özellikler/Kullanım Şekli gibi) alıyoruz;
     // TABLE olanları (amino asit/besin tabloları) düz metne dönüştürülmeye
     // uygun değil, atlanıyor.
     private static string? ExtractDescription(string html)
     {
-        var match = NextDataRegex().Match(html);
-        if (!match.Success)
-            return null;
-
-        try
+        var sections = new List<string>();
+        foreach (var alan in IkasProductAttributes.Read(html).Where(a => a.Type == "HTML"))
         {
-            using var doc = JsonDocument.Parse(match.Groups[1].Value);
-            if (!doc.RootElement.TryGetProperty("props", out var props) ||
-                !props.TryGetProperty("pageProps", out var pageProps) ||
-                !pageProps.TryGetProperty("pageSpecificData", out var pageSpecificData) ||
-                !pageSpecificData.TryGetProperty("attributes", out var attributes) ||
-                attributes.ValueKind != JsonValueKind.Array)
-            {
-                return null;
-            }
+            var text = StripHtml(alan.Value);
+            if (text.Length == 0)
+                continue;
 
-            var sections = new List<string>();
-            foreach (var attribute in attributes.EnumerateArray())
-            {
-                if (!attribute.TryGetProperty("productAttribute", out var productAttribute) ||
-                    !productAttribute.TryGetProperty("type", out var typeProp) ||
-                    typeProp.GetString() != "HTML")
-                {
-                    continue;
-                }
-
-                var name = productAttribute.TryGetProperty("name", out var nameProp) ? nameProp.GetString() : null;
-                var value = attribute.TryGetProperty("value", out var valueProp) ? valueProp.GetString() : null;
-                var text = StripHtml(value);
-                if (text.Length == 0)
-                    continue;
-
-                var title = CleanTitle(name);
-                sections.Add(string.IsNullOrEmpty(title) ? text : $"{title}: {text}");
-            }
-
-            return sections.Count == 0 ? null : string.Join("\n\n", sections);
+            var title = CleanTitle(alan.Name);
+            sections.Add(string.IsNullOrEmpty(title) ? text : $"{title}: {text}");
         }
-        catch (JsonException)
-        {
-            return null;
-        }
+
+        return sections.Count == 0 ? null : string.Join("\n\n", sections);
     }
 
     // "2- ÜRÜN SAYFA - ÖZELLİKLER" gibi dahili/numaralı başlıkları "ÖZELLİKLER"e sadeleştiriyor.
@@ -373,8 +342,6 @@ public partial class ProteinOceanScraper(HttpClient httpClient) : IBrandScraper,
             ? ""
             : System.Net.WebUtility.HtmlDecode(TagRegex().Replace(html, " ")).Trim().Replace("  ", " ");
 
-    [GeneratedRegex(@"<script id=""__NEXT_DATA__""[^>]*>(.*?)</script>", RegexOptions.Singleline)]
-    private static partial Regex NextDataRegex();
 
     [GeneratedRegex(@"^\d+-\s*ÜRÜN SAYFA\s*-\s*", RegexOptions.IgnoreCase)]
     private static partial Regex TitlePrefixRegex();

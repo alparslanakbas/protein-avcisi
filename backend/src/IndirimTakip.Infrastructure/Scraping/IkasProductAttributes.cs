@@ -1,11 +1,13 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HtmlAgilityPack;
 
 namespace IndirimTakip.Infrastructure.Scraping;
 
 /// <summary>
-/// ikas altyapılı mağazaların ürün sayfasındaki <c>__NEXT_DATA__</c>
-/// bloğundan, GEÇERLİ ÜRÜNÜN kendi özellik alanlarını okur.
+/// ikas altyapılı mağazaların ürün sayfasındaki veri bloğundan, GEÇERLİ
+/// ÜRÜNÜN kendi özellik alanlarını okur.
 /// </summary>
 /// <remarks>
 /// <b>NEDEN "GEÇERLİ ÜRÜNÜN" VURGULANIYOR.</b> Bu sayfalar menü ve öneri
@@ -15,61 +17,98 @@ namespace IndirimTakip.Infrastructure.Scraping;
 /// başka bir ürünün besin değerlerini bu ürüne yazmak olurdu — uydurma
 /// veriden beter, çünkü gerçek ama YANLIŞ ürünün verisi.
 ///
-/// Doğru düğüm <c>props.pageProps.pageSpecificData</c>; sayfanın kendi
-/// ürünü orada. (Aynı yapı ProteinOcean'da da kullanılıyor.)
+/// Doğru düğüm <c>pageSpecificData</c>; sayfanın kendi ürünü orada
+/// (bkz. <see cref="PageData"/>).
 /// </remarks>
 internal static partial class IkasProductAttributes
 {
     internal readonly record struct Attribute(string Name, string? Type, string? Value);
 
-    public static IReadOnlyList<Attribute> Read(string html)
+    /// <summary>
+    /// GEÇERLİ ÜRÜNÜN düğümü (<c>pageSpecificData</c>); sayfada yoksa ya da blok bozuksa null.
+    /// </summary>
+    /// <remarks>
+    /// ikas'ın iki teması var. Eskisi veriyi <c>__NEXT_DATA__</c> bloğunda <c>props.pageProps</c> altında, yenisi
+    /// <c>__IKAS_DATA__</c> bloğunda <c>window.__IKAS_DATA__ = {…};</c> atamasının kökünde veriyor (Swiss Nutrition,
+    /// 26 Aralık 2026). Okuyucu yeni temada "tablo yok" diyordu: 20 üründen 19'unun tablosu sayfada duruyordu.
+    ///
+    /// <b>Blok, etiketinin kimliğiyle bulunuyor, adın sayfada geçmesiyle değil.</b> Grizzone sayfaya
+    /// <c>window.__NEXT_DATA__</c>'yı okuyan kendi betiğini koyunca arama gerçek bloktan önce ona takılıyordu.
+    /// </remarks>
+    public static JsonElement? PageData(string html)
     {
-        var match = NextDataRegex().Match(html);
-        if (!match.Success)
-            return [];
+        foreach (Match blok in VeriBloguRegex().Matches(html))
+        {
+            if (UrunDugumu(blok.Groups["json"].Value) is { } urun)
+                return urun;
+        }
 
+        return null;
+    }
+
+    private static JsonElement? UrunDugumu(string json)
+    {
         try
         {
-            using var doc = JsonDocument.Parse(match.Groups[1].Value);
-            if (!doc.RootElement.TryGetProperty("props", out var props)
-                || !props.TryGetProperty("pageProps", out var pageProps)
-                || !pageProps.TryGetProperty("pageSpecificData", out var pageData)
-                || !pageData.TryGetProperty("attributes", out var attributes)
-                || attributes.ValueKind != JsonValueKind.Array)
+            // Yalnız ilk değer okunuyor: yeni temada JSON'un ardından ";" geliyor.
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(json));
+            using var doc = JsonDocument.ParseValue(ref reader);
+
+            var kok = doc.RootElement;
+            if (kok.ValueKind == JsonValueKind.Object
+                && kok.TryGetProperty("props", out var props)
+                && props.ValueKind == JsonValueKind.Object
+                && props.TryGetProperty("pageProps", out var pageProps))
             {
-                return [];
+                kok = pageProps;
             }
 
-            var sonuc = new List<Attribute>();
-            foreach (var item in attributes.EnumerateArray())
-            {
-                if (!item.TryGetProperty("productAttribute", out var meta)
-                    || !meta.TryGetProperty("name", out var nameEl)
-                    || nameEl.ValueKind != JsonValueKind.String)
-                {
-                    continue;
-                }
-
-                var type = meta.TryGetProperty("type", out var typeEl) && typeEl.ValueKind == JsonValueKind.String
-                    ? typeEl.GetString()
+            return kok.ValueKind == JsonValueKind.Object
+                && kok.TryGetProperty("pageSpecificData", out var urun)
+                && urun.ValueKind == JsonValueKind.Object
+                    ? urun.Clone()
                     : null;
-
-                // value HTML tipinde dize, TABLE tipinde dizi olabiliyor —
-                // yalnızca dize olanı veriyoruz, tablo tipinin çözümü
-                // kaynağa özel (bkz. ProteinOceanScraper'daki gerekçe).
-                var value = item.TryGetProperty("value", out var valueEl) && valueEl.ValueKind == JsonValueKind.String
-                    ? valueEl.GetString()
-                    : null;
-
-                sonuc.Add(new Attribute(nameEl.GetString()!, type, value));
-            }
-
-            return sonuc;
         }
         catch (JsonException)
         {
+            return null;
+        }
+    }
+
+    public static IReadOnlyList<Attribute> Read(string html)
+    {
+        if (PageData(html) is not { } pageData
+            || !pageData.TryGetProperty("attributes", out var attributes)
+            || attributes.ValueKind != JsonValueKind.Array)
+        {
             return [];
         }
+
+        var sonuc = new List<Attribute>();
+        foreach (var item in attributes.EnumerateArray())
+        {
+            if (!item.TryGetProperty("productAttribute", out var meta)
+                || !meta.TryGetProperty("name", out var nameEl)
+                || nameEl.ValueKind != JsonValueKind.String)
+            {
+                continue;
+            }
+
+            var type = meta.TryGetProperty("type", out var typeEl) && typeEl.ValueKind == JsonValueKind.String
+                ? typeEl.GetString()
+                : null;
+
+            // value HTML tipinde dize, TABLE tipinde dizi olabiliyor —
+            // yalnızca dize olanı veriyoruz, tablo tipinin çözümü
+            // kaynağa özel (bkz. ProteinOceanScraper'daki gerekçe).
+            var value = item.TryGetProperty("value", out var valueEl) && valueEl.ValueKind == JsonValueKind.String
+                ? valueEl.GetString()
+                : null;
+
+            sonuc.Add(new Attribute(nameEl.GetString()!, type, value));
+        }
+
+        return sonuc;
     }
 
     /// <summary>
@@ -86,27 +125,42 @@ internal static partial class IkasProductAttributes
     /// kolajen sayfasında aynı tablonun İngilizce kopyası orada duruyor;
     /// Türkçe sitede o değerlerin ve etiketlerin yayınlanması yanlış olurdu.
     /// </remarks>
-    public static string? Description(string html)
-    {
-        var match = NextDataRegex().Match(html);
-        if (!match.Success)
-            return null;
+    public static string? Description(string html) =>
+        PageData(html) is { } pageData ? Metin(pageData, "description") : null;
 
-        try
+    // Besin tablosunun durduğu alanlar, deneme sırasıyla.
+    private static readonly string[] BesinAlanlari = ["besin", "ürün içeriği", "içindekiler"];
+
+    /// <summary>
+    /// GEÇERLİ ÜRÜNÜN besin tablosu: tablosu okunan ilk alandan, hiçbirinde yoksa ürün açıklamasından.
+    /// </summary>
+    /// <remarks>
+    /// <b>Alanın adı mağazaya ve temaya göre değişiyor.</b> Swiss Nutrition'ın yeni temasında tablo çoğu üründe "Ürün
+    /// İçeriği"nde (canlıdaki 31 sayfanın 18'inde "Besin İçeriği" hiç yok), GNC'de ve Grizzone'un PUMPSHOT'ında
+    /// "İçindekiler"de. Aynı adlı alan başka üründe düz metin olabiliyor: tablosu yoksa sıradakine geçiliyor.
+    ///
+    /// Açıklamadaki tablo yalnız başlığı besin tablosu olduğunu söylüyorsa alınıyor (bkz.
+    /// <see cref="HtmlNutritionExtractor.BesinBaslikliTablolar"/>).
+    /// </remarks>
+    public static (string? Json, decimal? Protein, decimal? PorsiyonGram) BesinTablosu(string html)
+    {
+        var attributes = Read(html);
+        foreach (var alan in BesinAlanlari)
         {
-            using var doc = JsonDocument.Parse(match.Groups[1].Value);
-            return doc.RootElement.TryGetProperty("props", out var props)
-                && props.TryGetProperty("pageProps", out var pageProps)
-                && pageProps.TryGetProperty("pageSpecificData", out var pageData)
-                && pageData.TryGetProperty("description", out var description)
-                && description.ValueKind == JsonValueKind.String
-                    ? description.GetString()
-                    : null;
+            var okunan = HtmlNutritionExtractor.MultiColumnNutrition(Dugum(ValueOf(attributes, alan)));
+            if (okunan.Json is not null)
+                return okunan;
         }
-        catch (JsonException)
-        {
-            return null;
-        }
+
+        return HtmlNutritionExtractor.MultiColumnNutrition(
+            HtmlNutritionExtractor.BesinBaslikliTablolar(Dugum(Description(html))), _ => true);
+    }
+
+    private static HtmlNode Dugum(string? html)
+    {
+        var doc = new HtmlDocument();
+        doc.LoadHtml(html ?? "");
+        return doc.DocumentNode;
     }
 
     internal readonly record struct TableCell(string Row, string Column, string Value);
@@ -144,33 +198,16 @@ internal static partial class IkasProductAttributes
     /// </remarks>
     public static IReadOnlyList<TableAttribute> Tables(string html)
     {
-        var match = NextDataRegex().Match(html);
-        if (!match.Success)
+        if (PageData(html) is not { } pageData)
             return [];
 
-        try
-        {
-            using var doc = JsonDocument.Parse(match.Groups[1].Value);
-            if (!doc.RootElement.TryGetProperty("props", out var props)
-                || !props.TryGetProperty("pageProps", out var pageProps)
-                || !pageProps.TryGetProperty("pageSpecificData", out var pageData)
-                || pageData.ValueKind != JsonValueKind.Object)
-            {
-                return [];
-            }
+        var sonuc = new List<TableAttribute>();
+        if (SeciliVaryant(pageData) is { } varyant && varyant.TryGetProperty("attributes", out var varyantAlanlari))
+            TablolariEkle(varyantAlanlari, sonuc);
+        if (pageData.TryGetProperty("attributes", out var urunAlanlari))
+            TablolariEkle(urunAlanlari, sonuc);
 
-            var sonuc = new List<TableAttribute>();
-            if (SeciliVaryant(pageData) is { } varyant && varyant.TryGetProperty("attributes", out var varyantAlanlari))
-                TablolariEkle(varyantAlanlari, sonuc);
-            if (pageData.TryGetProperty("attributes", out var urunAlanlari))
-                TablolariEkle(urunAlanlari, sonuc);
-
-            return sonuc;
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
+        return sonuc;
     }
 
     /// <summary>Adı verilen parçayı içeren ilk tablonun hücreleri; yoksa boş.</summary>
@@ -345,6 +382,8 @@ internal static partial class IkasProductAttributes
     private static string Katla(string text) =>
         text.Replace('İ', 'i').Replace('I', 'ı').ToLowerInvariant();
 
-    [GeneratedRegex(@"__NEXT_DATA__[^>]*>(.*?)</script>", RegexOptions.Singleline)]
-    private static partial Regex NextDataRegex();
+    [GeneratedRegex(
+        @"<script\b[^>]*\bid\s*=\s*[""']?__(?:NEXT|IKAS)_DATA__\b[^>]*>(?:\s*window\.__IKAS_DATA__\s*=)?(?<json>.*?)</script>",
+        RegexOptions.Singleline)]
+    private static partial Regex VeriBloguRegex();
 }

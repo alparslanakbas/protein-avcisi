@@ -60,17 +60,8 @@ public partial class MusclePumpScraper(
         var doc = new HtmlDocument();
         doc.LoadHtml(html);
 
-        var nutritionJson = NutritionParser.BuildNutritionJson(
-            HtmlNutritionExtractor.FromMultiColumnTable(doc.DocumentNode));
-
-        return new ProductDetails(
-            Description: null,
-            NutritionJson: nutritionJson,
-            ProteinPerServingGrams: NutritionParser.ExtractProteinGrams(nutritionJson),
-            ServingSizeGrams: nutritionJson is null
-                ? null
-                : NutritionServingParser.Grams(HtmlNutritionExtractor.MultiColumnPortionHeader(doc.DocumentNode)),
-            ServingsPerPackage: null);
+        var (nutritionJson, protein, porsiyon) = HtmlNutritionExtractor.MultiColumnNutrition(doc.DocumentNode);
+        return new ProductDetails(null, nutritionJson, protein, porsiyon, ServingsPerPackage: null);
     }
 
     public async Task<IReadOnlyList<ScrapedProduct>> ScrapeAsync(CancellationToken cancellationToken = default)

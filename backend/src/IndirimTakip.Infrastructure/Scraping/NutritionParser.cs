@@ -27,6 +27,10 @@ internal static class NutritionParser
     // "24 g", "24,5g", "1.049 mg", "120 kcal" gibi değerlerden sayıyı çeker.
     private static readonly Regex NumberPattern = new(@"(\d+(?:[.,]\d+)?)", RegexOptions.Compiled);
 
+    // HarfKatla'dan geçmiş değere uygulanıyor.
+    private static readonly Regex AraBaslikPattern =
+        new(@"^(?:\d+\s*(?:servis|porsiyon|ölçek)\b.*|.*\biçin)$", RegexOptions.Compiled);
+
     // Protein satırının etiketi marka/dile göre değişiyor: "Protein",
     // "Protein / Protein", "Protein (g)", "Toplam Protein"... Hepsi "protein"
     // kelimesini içeriyor ama "Protein Tozu" gibi ürün adı satırlarını
@@ -58,6 +62,10 @@ internal static class NutritionParser
             // Değer içinde en az bir sayı olmalı — "Ürün Açıklaması: ..." gibi
             // tabloya karışan metin satırlarını eliyor.
             if (!NumberPattern.IsMatch(value))
+                continue;
+
+            // Tablonun ortasındaki ara başlık: "VİTAMİN VE MİNERALLER | 100ml İÇİN", "Vitamin E: 1 Servis 34g".
+            if (AraBaslikPattern.IsMatch(ProductAttributeParser.HarfKatla(value)))
                 continue;
 
             // Aynı etiket iki kez geçerse ilki korunuyor (tablolarda ikinci
@@ -104,6 +112,12 @@ internal static class NutritionParser
 
             var match = NumberPattern.Match(value);
             if (!match.Success)
+                continue;
+
+            // "Protein Oranı: %80–82" gram değil: Grizzone Egg White'ta porsiyon başına 80 g protein yazılmıştı.
+            // "<0.1" de ölçülmüş miktar değil, üst sınır.
+            var onundeki = value[..match.Index].TrimEnd();
+            if (onundeki.EndsWith('%') || onundeki.EndsWith('<') || value[(match.Index + match.Length)..].TrimStart().StartsWith('%'))
                 continue;
 
             if (decimal.TryParse(

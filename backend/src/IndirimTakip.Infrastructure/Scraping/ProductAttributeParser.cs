@@ -287,7 +287,7 @@ public static partial class ProductAttributeParser
             yield return HarfKatla(ayrik);
     }
 
-    private static string HarfKatla(string metin) =>
+    internal static string HarfKatla(string metin) =>
         metin.Replace('İ', 'i').Replace('ı', 'i').ToLowerInvariant();
 
     // "ProteinOcean" -> "Protein Ocean". İki yanda en az iki harf aranıyor ki "SiS" bölünmesin.

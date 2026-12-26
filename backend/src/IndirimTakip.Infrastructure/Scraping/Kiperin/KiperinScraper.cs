@@ -1,6 +1,5 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 using HtmlAgilityPack;
 using IndirimTakip.Core.Scraping;
 using Microsoft.Extensions.Logging;
@@ -32,11 +31,6 @@ public sealed class KiperinScraper(HttpClient httpClient, ILogger<KiperinScraper
     {
         NumberHandling = JsonNumberHandling.AllowReadingFromString,
     };
-
-    // Besin/etken madde tablosunun ilk başlık hücresi bunlardan biriyle başlıyor (katlanmış hâliyle).
-    private static readonly string[] BesinTablosuBasliklari = ["etken madde", "içerik", "bileşen", "besin"];
-
-    private static readonly Regex Bosluklar = new(@"\s+", RegexOptions.Compiled);
 
     public string BrandName => "Kiperin";
     public string BaseUrl => "https://kiperin.com";
@@ -101,8 +95,8 @@ public sealed class KiperinScraper(HttpClient httpClient, ILogger<KiperinScraper
     /// Paket: 30 saşe), paketlerde "Ürün | İçerik Özeti", serum kutusunda "Serum | İçerik". Sayı içeren
     /// satırları ("Paket: 30 saşe") besin süzgeci eleyemiyordu; bu yüzden tablo BAŞLIĞINA bakılıyor.
     ///
-    /// <b>Sütun:</b> <see cref="HtmlNutritionExtractor.FromMultiColumnTable"/> başlığında "%" geçmeyen en
-    /// sağdaki sütunu alıyor, yani "%BRD" değil "Miktar" okunuyor.
+    /// <b>Sütun:</b> <see cref="HtmlNutritionExtractor.FromMultiColumnTable"/> yüzde sütununu eliyor, yani "%BRD" değil
+    /// "Miktar" okunuyor.
     ///
     /// <b>Porsiyon gramı:</b> başlık çoğunlukla "Miktar" diyor, gram vermiyor; alan boş kalıyor, kapsül
     /// sayısından uydurulmuyor.
@@ -115,35 +109,11 @@ public sealed class KiperinScraper(HttpClient httpClient, ILogger<KiperinScraper
         var doc = new HtmlDocument();
         doc.LoadHtml(aciklamaHtml);
 
-        var tablolar = doc.DocumentNode.SelectNodes(".//table")?.Where(BesinTablosuMu).ToList();
-        if (tablolar is not { Count: > 0 })
-            return (null, null, null);
-
         // "Kapsül Sayısı | 30" gibi satırlar kutudaki adet, besin ya da etken madde değil. ikas
         // döneminde 58 sayfada 10'dan fazla tablonun son satırıydı, Shopify açıklamalarında da duruyor;
         // besin tablosunda "Kapsül Sayısı: 30" görünmesi yanıltıcı olurdu.
-        var json = NutritionParser.BuildNutritionJson(
-            tablolar.SelectMany(HtmlNutritionExtractor.FromMultiColumnTable)
-                .Where(satir => !AdetSatiri(satir.Label)));
-        if (json is null)
-            return (null, null, null);
-
-        return (json,
-            NutritionParser.ExtractProteinGrams(json),
-            NutritionServingParser.Grams(HtmlNutritionExtractor.MultiColumnPortionHeader(tablolar[0])));
-    }
-
-    // Başlık, en az iki hücresi olan ilk satır (HtmlNutritionExtractor ile aynı kural).
-    private static bool BesinTablosuMu(HtmlNode tablo)
-    {
-        var baslik = tablo.SelectNodes(".//tr")
-            ?.Select(satir => satir.SelectNodes("./td|./th"))
-            .FirstOrDefault(hucreler => (hucreler?.Count ?? 0) >= 2);
-        if (baslik is null)
-            return false;
-
-        var ilkHucre = Katla(Bosluklar.Replace(HtmlEntity.DeEntitize(baslik[0].InnerText) ?? string.Empty, " ").Trim());
-        return BesinTablosuBasliklari.Any(b => ilkHucre.StartsWith(b, StringComparison.Ordinal));
+        return HtmlNutritionExtractor.MultiColumnNutrition(
+            HtmlNutritionExtractor.BesinBaslikliTablolar(doc.DocumentNode), etiket => !AdetSatiri(etiket));
     }
 
     // "Kapsül Sayısı", "Softgel Sayısı", "Tablet Sayısı".
