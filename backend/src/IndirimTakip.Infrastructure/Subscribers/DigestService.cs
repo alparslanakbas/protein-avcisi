@@ -52,14 +52,17 @@ public class DigestService(AppDbContext db, DealsQueryService dealsQuery, IEmail
         if (remainingQuota <= 0)
             return new DigestResult(0, 0, pendingCount);
 
+        // Bütün gerçek indirimler: ilk altısı alınınca kampanyadaki tek marka bülteni kaplıyordu.
+        // Seçim Telegram kanalıyla aynı kuraldan (bkz. OneCikanIndirimler).
         var deals = await dealsQuery.GetDealsAsync(
             referenceWindowDays: 30, brands: null, categories: null, sellers: null, search: null,
             minPrice: null, maxPrice: null, onlyDiscounted: true, onlyStoreDiscounted: false,
-            sortBy: null, page: 1, pageSize: FeaturedDealCount, cancellationToken);
+            sortBy: null, page: 1, pageSize: 1000, cancellationToken);
+        var featured = OneCikanIndirimler.Sec(deals.Items, FeaturedDealCount);
 
         // Gösterecek gerçek bir indirim yoksa boş/anlamsız bir e-posta göndermek
         // yerine hiç göndermiyoruz.
-        if (deals.Items.Count == 0)
+        if (featured.Count == 0)
             return new DigestResult(0, 0, pendingCount);
 
         var subscribers = await pendingQuery
@@ -68,7 +71,7 @@ public class DigestService(AppDbContext db, DealsQueryService dealsQuery, IEmail
             .ToListAsync(cancellationToken);
 
         var frontendBaseUrl = configuration["FrontendBaseUrl"] ?? "https://www.proteinavcisi.com.tr";
-        var dealsHtml = BuildDealGridHtml(deals.Items, frontendBaseUrl);
+        var dealsHtml = BuildDealGridHtml(featured, frontendBaseUrl);
 
         // Her göndermeyi kendi try/catch'ine alıyoruz — bir alıcının gönderimi
         // (ör. Brevo'dan geçici bir hata) patlarsa listedeki diğer abonelerin
@@ -95,7 +98,7 @@ public class DigestService(AppDbContext db, DealsQueryService dealsQuery, IEmail
         if (sentCount > 0)
             await db.SaveChangesAsync(cancellationToken);
 
-        return new DigestResult(deals.Items.Count, sentCount, pendingCount - sentCount);
+        return new DigestResult(featured.Count, sentCount, pendingCount - sentCount);
     }
 
     private static string BuildDealGridHtml(IReadOnlyList<DealDto> deals, string frontendBaseUrl)

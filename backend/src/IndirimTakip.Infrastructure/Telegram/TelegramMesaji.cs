@@ -5,8 +5,8 @@ using IndirimTakip.Infrastructure.Deals;
 namespace IndirimTakip.Infrastructure.Telegram;
 
 /// <summary>
-/// Telegram kanalının günlük mesajı: hangi indirimlerin girdiği ve metnin kendisi.
-/// Ağ ve veritabanı yok; ikisi de doğrudan sınanıyor.
+/// Telegram kanalının günlük mesajının metni (hangi indirimlerin girdiği: <see cref="OneCikanIndirimler"/>).
+/// Ağ ve veritabanı yok; doğrudan sınanıyor.
 /// </summary>
 public static class TelegramMesaji
 {
@@ -18,67 +18,6 @@ public static class TelegramMesaji
     // bağlantılar "?utm_source=telegram&amp;utm_medium=…" olarak gitti (t.me/s sayfasının ham
     // HTML'inde &amp;amp; görüldü); kaynak sağlam kaldı, diğer iki parametre bozuldu.
     private const string Utm = "utm_source=telegram";
-
-    /// <summary>
-    /// Bugünkü fiyatın son 30 günde en fazla bu kadar günde görülmüş olması gerekiyor (tazelik).
-    /// </summary>
-    /// <remarks>
-    /// Günlük kanal için fiyatın YENİ olması isteniyor: haftalardır süren indirim "günün indirimi" diye
-    /// yeniden sunulmasın. 13 Aralık'ta zamdan eski fiyatına dönen ürünleri (ProteinOcean HIGH+, "%66
-    /// düşük") elemek için de konmuştu; onu 24 Aralık'tan beri olağan fiyat kuralının kendisi eliyor
-    /// (bkz. PriceSummaryRefresher).
-    /// </remarks>
-    public const int EnFazlaGorulduguGun = 6;
-
-    /// <summary>
-    /// Sitenin gerçek indirim sırasından (bülteninkiyle aynı sorgu) mesaja girecekler.
-    /// </summary>
-    /// <param name="sonPaylasilan">Tekrar penceresinde paylaşılan ürünler ve paylaşıldıkları en düşük fiyat.</param>
-    /// <param name="bugunkuFiyatGunu">Ürünün (satırın) bugünkü fiyatının ya da daha düşüğünün son 30 günde görüldüğü gün sayısı.</param>
-    /// <remarks>
-    /// <list type="bullet">
-    /// <item>Bayat ya da stokta olmadığı bilinen ürün girmiyor: kanaldaki bağlantı alınamayan bir ürüne gitmesin.</item>
-    /// <item>Bugünkü fiyatı son 30 günde <see cref="EnFazlaGorulduguGun"/> günden fazla görülen girmiyor (bkz. o sabit).</item>
-    /// <item>Aynı ürün bir kez: bayi kopyası kanonik kimlikle, aynı adla iki satır (iki bayi) adla eleniyor.
-    /// Aynı markada aynı fiyat ve aynı olağan fiyat tat kopyası sayılıyor (Multipower Protein Layer'ın iki tadı
-    /// ilk önizlemede iki satır kaplıyordu).</item>
-    /// <item>Pencere içinde aynı ya da daha düşük fiyata paylaşılmış ürün yeniden girmiyor; daha da ucuzladıysa giriyor.</item>
-    /// </list>
-    /// </remarks>
-    public static IReadOnlyList<DealDto> Sec(
-        IEnumerable<DealDto> adaylar, IReadOnlyDictionary<int, decimal> sonPaylasilan,
-        IReadOnlyDictionary<int, int> bugunkuFiyatGunu, int adet)
-    {
-        var secilen = new List<DealDto>();
-        var gorulenKimlik = new HashSet<int>();
-        var gorulenAd = new HashSet<string>(StringComparer.Ordinal);
-        var gorulenTat = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var d in adaylar)
-        {
-            if (d.IsStale || d.InStock == false || d.DiscountPercent <= 0)
-                continue;
-            if (bugunkuFiyatGunu.TryGetValue(d.ProductId, out var gun) && gun > EnFazlaGorulduguGun)
-                continue;
-
-            var kimlik = Kimlik(d);
-            var marka = d.BrandName.Trim().ToLower(Tr);
-            var ad = $"{marka}|{d.ProductName.Trim().ToLower(Tr)}";
-            var tat = $"{marka}|{d.CurrentPrice}|{d.ReferencePrice}";
-            if (!gorulenKimlik.Add(kimlik) | !gorulenAd.Add(ad) | !gorulenTat.Add(tat))
-                continue;
-            if (sonPaylasilan.TryGetValue(kimlik, out var eskiFiyat) && d.CurrentPrice >= eskiFiyat)
-                continue;
-
-            secilen.Add(d);
-            if (secilen.Count >= adet)
-                break;
-        }
-
-        return secilen;
-    }
-
-    /// <summary>Paylaşım kaydında ve tekrar denetiminde kullanılan ürün kimliği.</summary>
-    public static int Kimlik(DealDto d) => d.CanonicalProductId ?? d.ProductId;
 
     /// <summary>Telegram'ın HTML biçiminde mesaj (ayrıştırma modu "HTML").</summary>
     public static string Olustur(IReadOnlyList<DealDto> indirimler, DateOnly gun, string siteAdresi)

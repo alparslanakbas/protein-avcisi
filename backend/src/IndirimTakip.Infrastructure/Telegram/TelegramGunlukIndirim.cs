@@ -48,7 +48,7 @@ public sealed class TelegramGunlukIndirim(
         var sonPaylasilan = await SonPaylasilanlarAsync(db, simdi.AddDays(-tekrarGun), cancellationToken);
         var bugunkuFiyatGunu = await BugunkuFiyatGunleriAsync(db, adaylar.Items, simdi.AddDays(-30), cancellationToken);
 
-        var secilen = TelegramMesaji.Sec(adaylar.Items, sonPaylasilan, bugunkuFiyatGunu, adet);
+        var secilen = OneCikanIndirimler.Sec(adaylar.Items, adet, sonPaylasilan, bugunkuFiyatGunu);
         if (secilen.Count == 0)
             return null;
 
@@ -76,7 +76,7 @@ public sealed class TelegramGunlukIndirim(
         foreach (var d in taslak.Indirimler)
             db.TelegramPaylasimlari.Add(new TelegramPaylasimi
             {
-                ProductId = TelegramMesaji.Kimlik(d),
+                ProductId = OneCikanIndirimler.Kimlik(d),
                 Fiyat = d.CurrentPrice,
                 PaylasildiAt = simdi,
             });
@@ -113,7 +113,7 @@ public sealed class TelegramGunlukIndirim(
 
     /// <summary>
     /// Her adayın (satırın) bugünkü fiyatının ya da daha düşüğünün sınırdan bu yana görüldüğü gün sayısı
-    /// (UTC günü). Tazelik süzgeci için: bkz. <see cref="TelegramMesaji.EnFazlaGorulduguGun"/>.
+    /// (UTC günü). Tazelik süzgeci için: bkz. <see cref="OneCikanIndirimler.EnFazlaGorulduguGun"/>.
     /// </summary>
     /// <remarks>
     /// Satırlar belleğe alınıp sayılıyor: ~500 aday × günde ~4 okuma × 30 gün ≈ 60 bin küçük satır, günde

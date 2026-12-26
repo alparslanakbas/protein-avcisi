@@ -37,7 +37,7 @@ public class TelegramMesajiTests
             Indirim(6, "BCAA 400 g", 300, 450, stokta: null),                     // stok bilinmiyor: giriyor
         };
 
-        Assert.Equal(new[] { 3, 6 }, TelegramMesaji.Sec(adaylar, Bos, BosGun, 5).Select(d => d.ProductId));
+        Assert.Equal(new[] { 3, 6 }, OneCikanIndirimler.Sec(adaylar, 5).Select(d => d.ProductId));
     }
 
     [Fact]
@@ -50,7 +50,7 @@ public class TelegramMesajiTests
             Indirim(3, "Protein Layer Karamel", 1550, 2295, marka: "Başka Marka"), // başka marka: giriyor
         };
 
-        Assert.Equal(new[] { 1, 3 }, TelegramMesaji.Sec(adaylar, Bos, BosGun, 5).Select(d => d.ProductId));
+        Assert.Equal(new[] { 1, 3 }, OneCikanIndirimler.Sec(adaylar, 5).Select(d => d.ProductId));
     }
 
     [Fact]
@@ -59,9 +59,9 @@ public class TelegramMesajiTests
         // 1: geçici zamdan sonra eski fiyata dönüş (ProteinOcean HIGH+, 13 Aralık); 2: üç gündür bu fiyatta;
         // 3: sınırda (6 gün); 4: geçmiş sayısı yok (yeni ürün): giriyor.
         var adaylar = new[] { Indirim(1, "HIGH+", 1499, 4399), Indirim(2, "Kreatin", 400, 600), Indirim(3, "BCAA", 300, 450), Indirim(4, "EAA", 500, 700) };
-        var gun = new Dictionary<int, int> { [1] = 22, [2] = 3, [3] = TelegramMesaji.EnFazlaGorulduguGun };
+        var gun = new Dictionary<int, int> { [1] = 22, [2] = 3, [3] = OneCikanIndirimler.EnFazlaGorulduguGun };
 
-        Assert.Equal(new[] { 2, 3, 4 }, TelegramMesaji.Sec(adaylar, Bos, gun, 5).Select(d => d.ProductId));
+        Assert.Equal(new[] { 2, 3, 4 }, OneCikanIndirimler.Sec(adaylar, 5, Bos, gun).Select(d => d.ProductId));
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class TelegramMesajiTests
         var adaylar = new[] { Indirim(1, "Whey", 1000, 1500), Indirim(2, "Kreatin", 390, 600), Indirim(3, "BCAA", 300, 450) };
         var paylasilan = new Dictionary<int, decimal> { [1] = 1000, [2] = 400 };
 
-        Assert.Equal(new[] { 2, 3 }, TelegramMesaji.Sec(adaylar, paylasilan, BosGun, 5).Select(d => d.ProductId));
+        Assert.Equal(new[] { 2, 3 }, OneCikanIndirimler.Sec(adaylar, 5, paylasilan, BosGun).Select(d => d.ProductId));
     }
 
     [Fact]
@@ -78,7 +78,33 @@ public class TelegramMesajiTests
     {
         var adaylar = Enumerable.Range(1, 8).Select(i => Indirim(i, $"Ürün {i}", 100 + i, 200)).ToList();
 
-        Assert.Equal(new[] { 1, 2, 3 }, TelegramMesaji.Sec(adaylar, Bos, BosGun, 3).Select(d => d.ProductId));
+        Assert.Equal(new[] { 1, 2, 3 }, OneCikanIndirimler.Sec(adaylar, 3).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Bir_marka_listeyi_tek_basina_kaplamiyor()
+    {
+        // 26 Aralık: kanalın beş, bültenin altı ürünü de mağaza çapında %50 yapan Torq Nutrition'dı.
+        var adaylar = Enumerable.Range(1, 6).Select(i => Indirim(i, $"Torq {i}", 100 + i, 2 * (100 + i), 50, "Torq Nutrition"))
+            .Concat(Enumerable.Range(11, 4).Select(i => Indirim(i, $"Hiq {i}", 300 + i, 400 + i, 25, "HIQ")))
+            .Append(Indirim(21, "Bcaa 400 g", 792, 990, 20, "Muscle Pump"))
+            .Append(Indirim(31, "Whey", 900, 1000, 10, "Kingsize")).ToList();
+
+        Assert.Equal(new[] { 1, 2, 11, 12, 21 }, OneCikanIndirimler.Sec(adaylar, 5).Select(d => d.ProductId));
+        // Marka adının yazılışı sınırı aşmaya yetmiyor.
+        Assert.Equal(new[] { 1, 2, 4 }, OneCikanIndirimler.Sec(
+            [Indirim(1, "A", 1, 2, marka: "Hiq"), Indirim(2, "B", 2, 4, marka: "HİQ "), Indirim(3, "C", 3, 6, marka: "hiq"), Indirim(4, "D", 4, 8, marka: "Gnc")],
+            3).Select(d => d.ProductId));
+    }
+
+    [Fact]
+    public void Baska_marka_kalmadiysa_bos_yerlere_sinira_takilanlar_giriyor()
+    {
+        var adaylar = Enumerable.Range(1, 4).Select(i => Indirim(i, $"Torq {i}", 100 + i, 200, 50, "Torq Nutrition"))
+            .Append(Indirim(11, "Milk Thistle", 487, 649, 25, "HIQ")).ToList();
+
+        Assert.Equal(new[] { 1, 2, 11, 3, 4 }, OneCikanIndirimler.Sec(adaylar, 6).Select(d => d.ProductId));
+        Assert.Equal(new[] { 1, 2, 11, 3 }, OneCikanIndirimler.Sec(adaylar, 4).Select(d => d.ProductId));
     }
 
     [Fact]
