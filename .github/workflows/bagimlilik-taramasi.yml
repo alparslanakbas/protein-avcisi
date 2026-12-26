@@ -3,6 +3,7 @@ name: Bağımlılık taraması
 # Haftada bir: npm ve NuGet paketlerinde bilinen açık var mı (güvenlik
 # incelemesi, 26 Eylül). Angular 22.1.1'deki iki SSR açığı (25 Eylül) ancak
 # elle bakınca fark edilmişti; hiçbir iş bu kontrolü yapmıyordu.
+# 26 Aralık'tan beri paketlerin dışında kalanlara da bakıyor (surumler işi).
 #
 # Deploy kapısına BİLEREK konmadı: yeni bir açık yayınlandığı gün deploy'u
 # kilitlerdi, oysa o gün en çok gereken şey düzeltmeyi canlıya çıkarabilmek.
@@ -45,3 +46,15 @@ jobs:
       # `dotnet list package --vulnerable` açık bulsa da 0 dönüyor; kararı
       # betik JSON çıktısından veriyor.
       - run: python3 scripts/nuget-acik-kontrolu.py
+
+  # Node, PostgreSQL, Caddy ve .NET: güvenlik düzeltmesi içeren bir sürüm kaçtı mı?
+  surumler:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # son yayının tarihi; .NET imajı her yayında yenileniyor
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/surum-kontrolu.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
