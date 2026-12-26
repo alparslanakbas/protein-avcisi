@@ -274,11 +274,11 @@ public partial class BigJoyScraper(HttpClient httpClient) : IBrandScraper, IProd
         var nutritionJson = NutritionParser.BuildNutritionJson(
             HtmlNutritionExtractor.FromRowElements(
                 doc.DocumentNode,
-                // ancestor::div[2]: h3'ün EBEVEYNİ yalnızca başlık satırı, tablo
-                // onun KARDEŞİNDE. [not(h3)] başlık satırını eliyor, yoksa
-                // "Besin Değerleri | Her Porsiyon / 3.04g" diye bir satır girerdi.
-                "//h3[contains(text(),'Besin Değerleri')]/ancestor::div[2]"
-                    + "//div[contains(@class,'justify-between')][span][not(h3)]"));
+                // Başlık METNİYLE bulunuyor, etiketi önemsiz: site 23 Eylül ile 27 Ekim arasında h3'ü p yaptı ve h3
+                // arayan okuyucu aralık sonuna kadar hiçbir tabloyu bulamadı. parent::div: tablo, başlık satırının KARDEŞİNDE. [span[2]] başlık
+                // satırını eliyor (onda tek span var), yoksa "Besin Değerleri | Her Porsiyon / 3.04g" diye bir satır girerdi.
+                "//div[*[normalize-space(.)='Besin Değerleri']]/parent::div"
+                    + "//div[contains(@class,'justify-between')][span[2]]"));
 
         return new ProductDetails(
             Description: ReadDescription(doc),

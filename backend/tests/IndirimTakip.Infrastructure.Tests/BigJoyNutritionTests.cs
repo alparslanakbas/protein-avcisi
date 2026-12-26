@@ -109,6 +109,35 @@ public class BigJoyNutritionTests
         Assert.Equal("24g", tablo["Protein"]);
     }
 
+    // Site 23 Eylül ile 27 Ekim arasında başlığı h3'ten p'ye çevirdi. h3 arayan okuyucu tabloyu bulamayınca hata
+    // vermedi, "tablo yok" dedi: o günden beri eklenen her BigJoy ürünü tablosuz kaldı (26 Aralık 2026'da fark edildi). Etiket yine değişse de
+    // tablo okunmalı; başlık satırı ve yandaki amino asit kutusu tabloya girmemeli.
+    [Theory]
+    [InlineData("p")]
+    [InlineData("h4")]
+    public async Task BaslikEtiketiDegisinceDeYalnizBesinTablosuOkunuyor(string etiket)
+    {
+        var sayfa = GercekSayfaParcasi
+            .Replace("<h3", $"<{etiket}")
+            .Replace("</h3>", $"</{etiket}>")
+            .Replace("<div style=\"display:none;\">", $"""
+                <div class="border rounded-xl p-4">
+                  <div class="flex items-end justify-between mb-2">
+                    <{etiket}>Amino Asit Profili</{etiket}><span>Her Porsiyon / 32g</span>
+                  </div>
+                  <div class="flex justify-between items-center"><span>L-Lösin</span><span>2,5g</span></div>
+                </div>
+                <div style="display:none;">
+                """);
+
+        var details = await Scraper(sayfa).FetchDetailsAsync("https://www.bigjoy.com.tr/isopro-whey-855g-biskuvi");
+
+        var tablo = JsonSerializer.Deserialize<Dictionary<string, string>>(details.NutritionJson!)!;
+        Assert.Equal(6, tablo.Count);
+        Assert.Equal(24m, details.ProteinPerServingGrams);
+        Assert.Equal(32m, details.ServingSizeGrams);
+    }
+
     // Servis başı protein, "servis başı maliyet" hesabının girdisi — JSON
     // içinden okunamadığı için ayrı kolonda tutuluyor.
     [Fact]
