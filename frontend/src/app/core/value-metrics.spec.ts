@@ -103,6 +103,13 @@ describe('proteinReferenceCost', () => {
     expect(proteinReferenceCost(deal({ size: null, servingsPerPackage: null }))).toBeNull();
   });
 
+  it('protein kaynağı olmayan üründe (porsiyonda 1 gramdan az) null döner', () => {
+    // Canlıda görülenler: 60 ml pre-workout shot "2.085.000 ₺", aroma tozu "224.500 ₺".
+    expect(proteinReferenceCost(deal({ servingsPerPackage: 2, proteinPerServingGrams: 0.001 }))).toBeNull();
+    expect(proteinReferenceCost(deal({ servingsPerPackage: 120, proteinPerServingGrams: 0.4 }))).toBeNull();
+    expect(proteinReferenceCost(deal({ servingsPerPackage: 30, proteinPerServingGrams: 1 }))).not.toBeNull();
+  });
+
   // Referans değişirse iki sayfa birbirinden ayrışır; bu test onu kilitliyor.
   it('referans miktar 30 gram', () => {
     expect(PROTEIN_REFERENCE_GRAMS).toBe(30);

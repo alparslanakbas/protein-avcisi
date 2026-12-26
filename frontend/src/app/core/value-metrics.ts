@@ -77,14 +77,18 @@ export function proteinRatioPercent(deal: Deal): number | null {
 }
 
 /**
- * Sabit miktarda (25 g) proteinin maliyeti. Paket boyutundan ve porsiyon
+ * Sabit miktarda (30 g) proteinin maliyeti. Paket boyutundan ve porsiyon
  * farklarından arındırılmış olduğu için iki ürünü doğrudan karşılaştırmanın
  * en dürüst yolu bu.
+ *
+ * Porsiyonunda 1 gramdan az protein olan ürün (aroma tozu, pre-workout,
+ * kafein kapsülü) protein kaynağı değil: 30 grama 30'dan fazla porsiyonla
+ * ulaşılıyor ve sayfada "30 g protein: 2.085.000 ₺" yazıyordu.
  */
 export function proteinReferenceCost(deal: Deal): number | null {
   const servings = servingsInPackage(deal);
   const protein = deal.proteinPerServingGrams;
-  if (!servings || servings < 1 || !protein || protein <= 0) return null;
+  if (!servings || servings < 1 || !protein || protein < 1) return null;
 
   const totalProtein = servings * protein;
   if (totalProtein <= 0) return null;
