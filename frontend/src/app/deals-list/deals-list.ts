@@ -37,6 +37,7 @@ import { takipDibiAciklamasi, takipDibiEtiketi } from '../core/takip-dibi';
 import { ThemePreference, ThemeService } from '../core/theme.service';
 import { ProductCardSparkline } from '../product-card-sparkline/product-card-sparkline';
 import { ProductModal } from '../product-modal/product-modal';
+import { KanalDaveti } from '../kanal-daveti/kanal-daveti';
 import { PreferredProducts } from '../preferred-products/preferred-products';
 import { SezonSeridi } from '../sezon-seridi/sezon-seridi';
 import { showNotFound } from '../core/not-found-navigation';
@@ -61,10 +62,9 @@ const HERO_CHART = { width: 280, height: 90, paddingY: 8 };
 const SCAN_TIME_FORMATTER = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 const SCAN_DATE_FORMATTER = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' });
 
-// Title/description'da bilinçli olarak "Protein Avcısı" (boşluklu) kullanılıyor
-// — logodaki bitişik "Protein Avcısı" yazımı marka kimliği olarak kalıyor, ama
-// insanlar arama kutusuna doğal olarak boşluklu yazıyor; arama motoruna dönük
-// metinlerde bu ayrımı güçlendirmek ucuz ve düşük riskli bir SEO düzeltmesi.
+// Başlık ve açıklamada ad boşluklu "Protein Avcısı": insanlar arama kutusuna
+// böyle yazıyor, sitenin adı da 6 Ekim'den beri her yerde bu (SITE_NAME).
+//
 // SIRA ÖNEMLİ: anahtar kelimeler ÖNDE, marka kuyrukta.
 //
 // Eski hâli "Protein Avcısı | Güncel İndirim ve Kampanyalar — Spor Takviyesi
@@ -110,7 +110,7 @@ const FAQ_ITEMS: { question: string; answer: string }[] = [
 
 @Component({
   selector: 'app-deals-list',
-  imports: [DecimalPipe, FormsModule, PreferredProducts, ProductCardSparkline, ProductModal, RouterLink, SezonSeridi],
+  imports: [DecimalPipe, FormsModule, KanalDaveti, PreferredProducts, ProductCardSparkline, ProductModal, RouterLink, SezonSeridi],
   templateUrl: './deals-list.html',
 })
 export class DealsList implements OnInit {

@@ -19,6 +19,7 @@ import { formatRelativeTime } from '../core/relative-time';
 import { slugify } from '../core/slugify';
 import { buildAreaPath, buildLinePath, toCoordinates } from '../core/spark-chart';
 import { WatchService } from '../core/watch.service';
+import { KanalDaveti } from '../kanal-daveti/kanal-daveti';
 import { ShareButton } from '../share-button/share-button';
 
 interface TimeRangeOption {
@@ -64,7 +65,7 @@ const tooltipDateTimeFormatter = new Intl.DateTimeFormat('tr-TR', {
 
 @Component({
   selector: 'app-product-modal',
-  imports: [DecimalPipe, ShareButton, RouterLink, FormsModule],
+  imports: [DecimalPipe, KanalDaveti, ShareButton, RouterLink, FormsModule],
   templateUrl: './product-modal.html',
 })
 export class ProductModal {

@@ -1,0 +1,33 @@
+@if (bicim() === 'bant') {
+  <!-- Sütunlar alttaki altbilgi ızgarasıyla aynı: düğmeler son sütuna hizalı. -->
+  <section aria-labelledby="kanal-daveti-baslik" class="grid gap-[16px] lg:grid-cols-[1.35fr_1fr_1fr_1.15fr] lg:items-center lg:gap-9">
+    <div class="flex items-end gap-[12px] lg:col-span-3">
+      <img src="icons/icon-maskable-192x192.png" width="44" height="44" alt="" loading="lazy" class="h-[44px] w-[44px] shrink-0 rounded-full border border-white/15">
+      <!-- Sol alt köşesi sivri: kanaldan gelen mesajın balonu. -->
+      <div class="max-w-[700px] rounded-[18px] rounded-bl-[4px] bg-[var(--noc-card)] px-[20px] py-[18px]">
+        <h2 id="kanal-daveti-baslik" class="text-[19px] font-bold leading-snug tracking-[-0.02em] text-balance text-white">Günün gerçek indirimleri her sabah telefonunda</h2>
+        <p class="mt-[5px] text-[14px] leading-[22px] text-pretty text-[#c6cadc]">Fiyatı kendi geçmişine göre gerçekten düşen ürünler, günde tek mesajda.</p>
+      </div>
+    </div>
+    <div class="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-1">
+      @for (kanal of kanallar; track kanal.ad) {
+        <a [href]="kanal.adres" target="_blank" rel="noopener" class="group flex h-[44px] items-center gap-[10px] rounded-[10px] border border-white/15 bg-white/[0.04] px-[14px] text-[14px] font-semibold text-white transition-colors hover:border-[#8879f6]/70 hover:bg-white/[0.09]">
+          <i [class]="kanal.ikon + ' text-[22px]'" [style.color]="kanal.renk" aria-hidden="true"></i>{{ kanal.ad }} kanalını aç
+          <i class="ph ph-arrow-square-out ml-auto text-[17px] text-[#aeb4ce] group-hover:text-white" aria-hidden="true"></i>
+        </a>
+      }
+    </div>
+  </section>
+} @else {
+  <!-- Hizalama yerleştiren sayfadan gelir: girişte sola, ürün penceresinde ortaya. -->
+  <div class="flex flex-wrap items-center gap-x-[12px] gap-y-[8px] [justify-content:inherit]">
+    <p class="text-xs text-[var(--noc-neutral-500)]">Günün gerçek indirimleri her sabah:</p>
+    <div class="flex gap-[8px]">
+      @for (kanal of kanallar; track kanal.ad) {
+        <a [href]="kanal.adres" [attr.aria-label]="kanal.ad + ' kanalını aç'" target="_blank" rel="noopener" class="inline-flex h-[36px] items-center gap-[6px] rounded-[9px] border border-[var(--noc-divider)] px-[12px] text-xs font-semibold text-[var(--noc-text)] transition-colors hover:border-[var(--noc-accent)] hover:text-[var(--noc-accent)]">
+          <i [class]="kanal.ikon + ' text-[17px]'" [style.color]="kanal.renk" aria-hidden="true"></i>{{ kanal.ad }}
+        </a>
+      }
+    </div>
+  </div>
+}

@@ -10,10 +10,12 @@ import { brandSlug } from './core/brand-slug';
 import { canonicalOrigin } from './core/canonical-link';
 import { CATEGORY_LABELS } from './core/category-labels';
 import { DealsService } from './core/deals.service';
+import { KANALLAR } from './core/kanallar';
 import { upsertJsonLdScript } from './core/page-meta.service';
 import { FOUNDER, SITE_NAME } from './core/site-identity';
 import { ComparisonBar } from './comparison-bar/comparison-bar';
 import { CookieConsentBanner } from './cookie-consent-banner/cookie-consent-banner';
+import { KanalDaveti } from './kanal-daveti/kanal-daveti';
 import { MobileTabBar } from './mobile-tab-bar/mobile-tab-bar';
 import { NewsletterSignup } from './newsletter-signup/newsletter-signup';
 import { UpdateBanner } from './update-banner/update-banner';
@@ -35,7 +37,7 @@ function leafComponent(snapshot: ActivatedRouteSnapshot): unknown {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, NewsletterSignup, CookieConsentBanner, MobileTabBar, ComparisonBar, UpdateBanner],
+  imports: [RouterOutlet, RouterLink, NewsletterSignup, CookieConsentBanner, MobileTabBar, ComparisonBar, UpdateBanner, KanalDaveti],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -109,6 +111,7 @@ export class App implements OnInit {
       // Google Organization logosu için raster ve en az 112 px istiyor; SVG
       // desteklenmiyor. Yeni logodan üretilen 512 px ikon.
       logo: `${origin}/icons/icon-512x512.png`,
+      sameAs: KANALLAR.map((kanal) => kanal.adres),
       founder: {
         '@type': 'Person',
         name: FOUNDER.name,
