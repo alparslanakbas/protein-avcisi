@@ -35,7 +35,12 @@ services:
     # imajın varsayılanına (en_US.utf8) düşüyor. Bu, taşınan veriyle farklı
     # bir metin sıralama davranışı demek olurdu. Debian tabanlı imajda
     # C.UTF-8 mevcut.
-    image: postgres:18
+    #
+    # Küçük sürüm bilerek sabit: "postgres:18" sunucuda ilk çekildiği günkü
+    # sürümde (18.6) kalmıştı, elle çekilseydi de bir sonraki yayın veritabanını
+    # haber vermeden değiştirirdi. Artık yükseltme bir commit; geride kalınca
+    # haftalık iş (scripts/surum-kontrolu.py) kırmızı yanıyor.
+    image: postgres:18.7
     restart: unless-stopped
     # Site toplamı 1,5 çekirdek / 4 GB (scripts/proteinavcisi.slice).
     cgroup_parent: proteinavcisi.slice
@@ -198,7 +203,8 @@ services:
       - backend
 
   caddy:
-    image: caddy:2-alpine
+    # Sabit sürüm; nedeni db servisindekiyle aynı.
+    image: caddy:2.11.9-alpine
     restart: unless-stopped
     ports:
       - "80:80"
