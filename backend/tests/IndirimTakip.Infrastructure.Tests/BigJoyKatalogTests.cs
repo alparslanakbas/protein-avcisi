@@ -31,8 +31,8 @@ public class BigJoyKatalogTests
         ],"total":3,"hasMore":false}
         """;
 
-    private static BigJoyScraper Scraper() =>
-        new(new HttpClient(new KatalogHandler())
+    private static BigJoyScraper Scraper(string katalog = Katalog) =>
+        new(new HttpClient(new KatalogHandler(katalog))
         {
             BaseAddress = new Uri("https://www.bigjoy.com.tr/"),
         });
@@ -96,14 +96,32 @@ public class BigJoyKatalogTests
         Assert.Null(Assert.Single(products, p => p.Url.EndsWith("/termojenik-paket")).Category);
     }
 
-    private sealed class KatalogHandler : HttpMessageHandler
+    // Mağazanın pre-workout kategorisi yok, Predator ve Noxone "Amino Asitler"de
+    // (734) listeleniyor; bayilerdeki aynı ürünlerle aynı yerde görünsünler.
+    [Theory]
+    [InlineData("Bigjoy Predator", 734, "pre-workout")]
+    [InlineData("Bigjoy Predator Shot", 734, "pre-workout")]
+    [InlineData("Bigjoy Noxone", 734, "pre-workout")]
+    [InlineData("Bigjoy BCAABIG", 734, "amino-asitler")]
+    [InlineData("Bigjoy Predator", 878, null)]
+    public async Task Pre_workoutlar_amino_asitlerde_kalmiyor(string ad, int kimlik, string? beklenen)
+    {
+        var katalog = $$"""
+            {"products":[{"name":"{{ad}}","seo_keyword":"urun","manufacturer_name":"Bigjoy","tax_rate":1,"price":100,
+              "price_with_tax":101,"is_in_stock":true,"category_ids":[{{kimlik}},736],"variant_attributes":[]}],"total":1,"hasMore":false}
+            """;
+
+        Assert.Equal(beklenen, Assert.Single(await Scraper(katalog).ScrapeAsync()).Category);
+    }
+
+    private sealed class KatalogHandler(string katalog) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken) =>
             Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
             {
-                Content = new StringContent(Katalog, Encoding.UTF8, "application/json"),
+                Content = new StringContent(katalog, Encoding.UTF8, "application/json"),
             });
     }
 }

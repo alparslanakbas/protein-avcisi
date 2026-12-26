@@ -114,7 +114,7 @@ public partial class BigJoyScraper(HttpClient httpClient) : IBrandScraper, IProd
             return;
 
         var groupName = HttpUtility.HtmlDecode(item.Name).Trim();
-        var category = CategoryFor(item.CategoryIds);
+        var category = CategoryFor(item.CategoryIds, groupName);
         var katsayi = VergiKatsayisi(item);
 
         foreach (var variant in VariantsOf(item))
@@ -187,16 +187,25 @@ public partial class BigJoyScraper(HttpClient httpClient) : IBrandScraper, IProd
         return $"{groupName} {gramaj}";
     }
 
-    private static string? CategoryFor(List<int> categoryIds)
+    private static string? CategoryFor(List<int> categoryIds, string groupName)
     {
         foreach (var (id, category) in Categories)
         {
-            if (categoryIds.Contains(id))
-                return category;
+            if (!categoryIds.Contains(id))
+                continue;
+
+            // Mağazanın pre-workout kategorisi yok: Predator ve Noxone "Amino
+            // Asitler"de duruyor. Bayilerdeki aynı ürünler pre-workout'ta.
+            return category == "amino-asitler" && PreWorkoutAdiRegex().IsMatch(groupName)
+                ? "pre-workout"
+                : category;
         }
 
         return null;
     }
+
+    [GeneratedRegex(@"\b(?:predator|nox\s?one)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PreWorkoutAdiRegex();
 
     /// <summary>
     /// KDV'siz fiyatı sitede görünen fiyata çeviren katsayı, ÜRÜNÜN KENDİ
