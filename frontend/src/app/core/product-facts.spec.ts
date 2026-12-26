@@ -64,6 +64,17 @@ describe('buildProductFacts — stok durumu', () => {
 // altında görünür ama protein7.com'dan satılır. Barkod olmadığı için
 // satıcılar arası eşleştirme yapılmıyor, bu yüzden kullanıcının kimden
 // aldığını görmesi daha da önemli.
+describe('buildProductFacts — ölçüler', () => {
+  const deger = (etiket: string, d: Deal) => buildProductFacts(d).find((f) => f.label === etiket)?.value;
+
+  it('REGRESYON: gram değeri Türkçe virgülle yazılıyor, "4.725 g" bin okunuyordu', () => {
+    const d = deal({ proteinPerServingGrams: 4.725, servingSizeGrams: 22.5, servingsPerPackage: null, size: '900 Gr' });
+    expect(deger('Porsiyon başına protein', d)).toBe('4,725 g');
+    expect(deger('Porsiyon', d)).toBe('22,5 g');
+    expect(deger('Paketten çıkan servis', d)).toBe('40 servis (900 Gr ÷ 22,5 g porsiyon)');
+  });
+});
+
 describe('buildProductFacts — satıcı', () => {
   it('markanın kendi sitesinden gelen üründe satıcı satırı GÖSTERMEZ', () => {
     expect(saticiSatiri(deal({ seller: null }))).toBeUndefined();

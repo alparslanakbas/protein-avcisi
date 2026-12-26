@@ -37,7 +37,7 @@
               [class]="dailyGrams() === cfg.minDailyGrams ? 'border-[var(--noc-accent)] text-[var(--noc-accent)]' : 'border-[var(--noc-divider)] text-[var(--noc-neutral-300)] hover:text-[var(--noc-accent)]'"
               (click)="onDailyGramsChange(cfg.minDailyGrams)"
             >
-              Alt sınır: {{ cfg.minDailyGrams }} g
+              Alt sınır: {{ cfg.minDailyGrams | number }} g
             </button>
             <button
               type="button"
@@ -45,14 +45,14 @@
               [class]="dailyGrams() === cfg.maxDailyGrams ? 'border-[var(--noc-accent)] text-[var(--noc-accent)]' : 'border-[var(--noc-divider)] text-[var(--noc-neutral-300)] hover:text-[var(--noc-accent)]'"
               (click)="onDailyGramsChange(cfg.maxDailyGrams)"
             >
-              Üst sınır: {{ cfg.maxDailyGrams }} g
+              Üst sınır: {{ cfg.maxDailyGrams | number }} g
             </button>
           </div>
 
           <div class="mt-4 rounded-[10px] border border-[var(--noc-accent)] bg-[color-mix(in_srgb,var(--noc-accent)_8%,transparent)] p-4">
             <div class="text-xs text-[var(--noc-neutral-300)]">Yaygın kullanılan aralık</div>
             <div class="mt-1 text-[24px] font-medium leading-none">
-              {{ cfg.minDailyGrams }}–{{ cfg.maxDailyGrams }} <span class="text-[15px] text-[var(--noc-neutral-300)]">gram / gün</span>
+              {{ cfg.minDailyGrams | number }}–{{ cfg.maxDailyGrams | number }} <span class="text-[15px] text-[var(--noc-neutral-300)]">gram / gün</span>
             </div>
             <p class="mt-2 text-xs leading-relaxed text-[var(--noc-neutral-300)]">{{ cfg.dosageNote }}</p>
           </div>
@@ -75,7 +75,7 @@
               Güncel fiyatlar yükleniyor…
             </div>
           } @else {
-            <h2 class="text-[20px] font-medium">Günde {{ dailyGrams() }} g için maliyet</h2>
+            <h2 class="text-[20px] font-medium">Günde {{ dailyGrams() | number }} g için maliyet</h2>
             <p class="mt-1 text-sm text-[var(--noc-neutral-300)]">
               Takip ettiğimiz mağazalardaki {{ cfg.name }} ürünleri, günlük maliyete göre sıralı. Paket ağırlığını
               bilmediğimiz ürünler, setler ve karışımlar listede yok; aynı ürünün aromaları tek satırda.

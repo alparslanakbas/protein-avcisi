@@ -65,7 +65,7 @@
               {{ result.min }}–{{ result.max }} <span class="text-[16px] text-[var(--noc-neutral-300)]">gram</span>
             </div>
             <p class="mt-2 text-xs leading-relaxed text-[var(--noc-neutral-300)]">
-              Bu aralık, kilo başına {{ selectedActivity().minPerKg }}–{{ selectedActivity().maxPerKg }} gram
+              Bu aralık, kilo başına {{ selectedActivity().minPerKg | number }}–{{ selectedActivity().maxPerKg | number }} gram
               üzerinden hesaplandı. Hedefin büyük kısmını normal öğünlerden karşılamak esas — takviye, kalan
               açığı kapatmak için.
             </p>

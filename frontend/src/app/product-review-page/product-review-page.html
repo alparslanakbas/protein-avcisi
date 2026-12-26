@@ -74,7 +74,7 @@
       @if (d.servingSizeGrams) {
         <p class="mt-3 text-xs leading-5 text-[var(--noc-neutral-500)]">
           Servis başı ve protein maliyeti, {{ d.brandName }} markasının bu ürün için beyan ettiği
-          {{ d.servingSizeGrams }} gramlık porsiyona göre hesaplandı — standart bir porsiyon varsaymıyoruz.
+          {{ d.servingSizeGrams | number }} gramlık porsiyona göre hesaplandı — standart bir porsiyon varsaymıyoruz.
           Marka porsiyon bilgisi vermediğinde bu alanları boş bırakıyoruz.
         </p>
       }

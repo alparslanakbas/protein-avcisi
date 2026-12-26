@@ -3,6 +3,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { BODY_CALCULATORS } from '../core/body-calculators';
+import { formatAmount } from '../core/meta-description';
 import { calculatorPhosphorIcon } from '../core/nav-icons';
 import { buildBreadcrumbJsonLd } from '../core/breadcrumb';
 import { PageMetaService, upsertJsonLdScript } from '../core/page-meta.service';
@@ -57,7 +58,7 @@ export class CalculatorListPage implements OnInit {
   protected readonly dosageGroupCalculators: CalculatorCard[] = SUPPLEMENT_DOSAGES.map((s, index): CalculatorCard => ({
     path: `/hesaplama/${s.slug}`,
     title: `${s.name} Dozu`,
-    description: `Günde ${s.minDailyGrams}-${s.maxDailyGrams} g yaygın aralık. Seçtiğin paketin kaç gün yeteceğini ve günlük maliyetini hesapla.`,
+    description: `Günde ${formatAmount(s.minDailyGrams)}-${formatAmount(s.maxDailyGrams)} g yaygın aralık. Seçtiğin paketin kaç gün yeteceğini ve günlük maliyetini hesapla.`,
     iconClass: calculatorPhosphorIcon(s.slug),
     tone: (['violet', 'mint', 'blue', 'orange', 'rose'] as CalculatorTone[])[index] ?? 'violet',
   }));

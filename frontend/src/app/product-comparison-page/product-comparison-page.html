@@ -104,7 +104,7 @@
                   @if (item.proteinRatio) {
                     <span [class.text-[var(--noc-accent)]]="denserProteinIndex() === i">%{{ item.proteinRatio }}</span>
                     <span class="ml-1 text-[11px] text-[var(--noc-neutral-500)]">
-                      ({{ item.deal.proteinPerServingGrams }} g / {{ item.deal.servingSizeGrams }} g)
+                      ({{ item.deal.proteinPerServingGrams | number }} g / {{ item.deal.servingSizeGrams | number }} g)
                     </span>
                   } @else {
                     <span class="text-[var(--noc-neutral-500)]">—</span>
@@ -139,7 +139,7 @@
               <th class="px-3 py-3 text-left text-xs font-normal text-[var(--noc-neutral-500)] sm:px-4">Porsiyon</th>
               @for (item of products(); track item.deal.productId) {
                 <td class="px-3 py-3 text-[var(--noc-neutral-300)] sm:px-4">
-                  {{ item.deal.servingSizeGrams ? (item.deal.servingSizeGrams + ' g') : '—' }}
+                  {{ item.deal.servingSizeGrams ? (item.deal.servingSizeGrams | number) + ' g' : '—' }}
                 </td>
               }
             </tr>

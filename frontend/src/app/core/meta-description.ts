@@ -256,6 +256,14 @@ export function formatPercent(percent: number): string {
   return percent.toLocaleString('tr-TR', { maximumFractionDigits: 1 });
 }
 
+/**
+ * Metne giren ölçü (gram): Türkçe ondalık virgül, etiketin hassasiyeti korunuyor. Ham değer doğrudan konunca
+ * "4.725 g protein" yazıyordu; Türkçede bu dört bin yedi yüz yirmi beş gram demek (26 Aralık, ürün penceresinde görüldü).
+ */
+export function formatAmount(amount: number): string {
+  return amount.toLocaleString('tr-TR', { maximumFractionDigits: 3 });
+}
+
 export function formatPriceText(price: number): string {
   return `${price.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} TL`;
 }

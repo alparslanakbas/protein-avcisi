@@ -1,7 +1,7 @@
 import { Deal } from './deal.model';
 import { takipBaslangici } from './takip-dibi';
 import { CATEGORY_LABELS } from './category-labels';
-import { formatPercent } from './meta-description';
+import { formatAmount, formatPercent } from './meta-description';
 import {
   PROTEIN_REFERENCE_GRAMS,
   pricePerServing,
@@ -67,7 +67,7 @@ export function buildProductFacts(deal: Deal, discountEventCount?: number): Prod
     const source =
       deal.servingsPerPackage !== null
         ? `${deal.brandName} beyanı`
-        : `${deal.size} ÷ ${deal.servingSizeGrams} g porsiyon`;
+        : `${deal.size} ÷ ${formatAmount(deal.servingSizeGrams!)} g porsiyon`;
     // Paket ağırlığı ÷ porsiyon nadiren tam sayı çıkıyor (2 Kg ÷ 30 g gibi);
     // ondalıklı ham değeri basmak yerine yuvarlayıp "yaklaşık" diyoruz.
     const isExact = Number.isInteger(servings);
@@ -78,7 +78,7 @@ export function buildProductFacts(deal: Deal, discountEventCount?: number): Prod
   }
 
   if (deal.servingSizeGrams !== null) {
-    facts.push({ label: 'Porsiyon', value: `${deal.servingSizeGrams} g` });
+    facts.push({ label: 'Porsiyon', value: `${formatAmount(deal.servingSizeGrams)} g` });
   }
 
   const perServing = pricePerServing(deal);
@@ -89,7 +89,7 @@ export function buildProductFacts(deal: Deal, discountEventCount?: number): Prod
   if (deal.proteinPerServingGrams !== null) {
     facts.push({
       label: 'Porsiyon başına protein',
-      value: `${deal.proteinPerServingGrams} g`,
+      value: `${formatAmount(deal.proteinPerServingGrams)} g`,
     });
   }
 
@@ -210,9 +210,9 @@ export function buildProductJsonLdDescription(deal: Deal): string {
   );
 
   if (deal.size) parts.push(`Paket: ${deal.size}.`);
-  if (deal.servingSizeGrams !== null) parts.push(`Porsiyon: ${deal.servingSizeGrams} g.`);
+  if (deal.servingSizeGrams !== null) parts.push(`Porsiyon: ${formatAmount(deal.servingSizeGrams)} g.`);
   if (deal.proteinPerServingGrams !== null) {
-    parts.push(`Porsiyon başına ${deal.proteinPerServingGrams} g protein.`);
+    parts.push(`Porsiyon başına ${formatAmount(deal.proteinPerServingGrams)} g protein.`);
   }
 
   const perServing = pricePerServing(deal);

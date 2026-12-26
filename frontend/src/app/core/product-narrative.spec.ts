@@ -26,6 +26,34 @@ function besinCumlesi(tablo: Record<string, string>, ustuneYaz: Partial<Deal> = 
   return buildProductNarrative(deal).find((p) => p.startsWith('TestMarka etiketin'));
 }
 
+describe('buildProductNarrative — paket ekonomisi', () => {
+  it('gramı virgülle yazıyor ve protein oranına sayıya göre değişen ek takmıyor', () => {
+    const deal = {
+      productId: 1,
+      productName: 'Test',
+      brandName: 'TestMarka',
+      category: 'protein-tozu',
+      size: '900 Gr',
+      servingSizeGrams: 22.5,
+      servingsPerPackage: null,
+      proteinPerServingGrams: 20.25,
+      ratingValue: null,
+      ratingCount: null,
+      currentPrice: 900,
+      referencePrice: 900,
+      discountPercent: 0,
+      storeOldPrice: null,
+      storeDiscountPercent: null,
+      scrapedAt: new Date().toISOString(),
+      isAtThirtyDayLow: false,
+      nutritionJson: null,
+    } as Deal;
+    const metin = buildProductNarrative(deal).join(' ');
+    expect(metin).toContain('900 Gr paket ve 22,5 g porsiyona göre paketten yaklaşık 40 servis çıkıyor');
+    expect(metin).toContain('Porsiyon başına 20,25 g protein var; porsiyonun protein oranı %90.');
+  });
+});
+
 describe('buildProductNarrative — besin cümlesinin ölçüsü', () => {
   // ProteinOcean Pea Protein'in canlıdaki kaydı: porsiyon 25 g, tablo 100 g için. Cümle "25 g porsiyonda protein
   // 80 g" diyordu (25 Aralık 2026).

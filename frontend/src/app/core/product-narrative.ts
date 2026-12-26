@@ -1,6 +1,6 @@
 import { Deal } from './deal.model';
 import { displayName } from './display-name';
-import { formatPercent } from './meta-description';
+import { formatAmount, formatPercent } from './meta-description';
 import { takipBaslangici } from './takip-dibi';
 import {
   PROTEIN_REFERENCE_GRAMS,
@@ -95,14 +95,14 @@ function economicsParagraph(deal: Deal): string | null {
   const source =
     deal.servingsPerPackage !== null
       ? `${deal.brandName} paketten ${Math.round(servings)} servis çıktığını belirtiyor`
-      : `${deal.size} paket ve ${deal.servingSizeGrams} g porsiyona göre paketten yaklaşık ${Math.round(servings)} servis çıkıyor`;
+      : `${deal.size} paket ve ${formatAmount(deal.servingSizeGrams!)} g porsiyona göre paketten yaklaşık ${Math.round(servings)} servis çıkıyor`;
   sentences.push(`${source}, yani servis başına ${price(perServing)} düşüyor.`);
 
   const ratio = proteinRatioPercent(deal);
   const refCost = proteinReferenceCost(deal);
   if (deal.proteinPerServingGrams !== null && ratio !== null) {
     sentences.push(
-      `Porsiyon başına ${deal.proteinPerServingGrams} g protein var; bu, porsiyonun %${ratio}'inin protein olduğu anlamına geliyor.`,
+      `Porsiyon başına ${formatAmount(deal.proteinPerServingGrams)} g protein var; porsiyonun protein oranı %${ratio}.`,
     );
     if (refCost !== null) {
       sentences.push(
@@ -169,7 +169,7 @@ function nutritionParagraph(deal: Deal): string | null {
 
   let olcu: string;
   if (taban) olcu = taban;
-  else if (deal.servingSizeGrams !== null) olcu = `${deal.servingSizeGrams} g porsiyonda`;
+  else if (deal.servingSizeGrams !== null) olcu = `${formatAmount(deal.servingSizeGrams)} g porsiyonda`;
   else if (porsiyon) olcu = `bir porsiyonda (${porsiyon})`;
   // Kaynak değerlerin ne kadarı için yazıldığını söylemiyorsa cümle de söylemiyor.
   else return `${deal.brandName} etiketinde ${listed.join(', ')} yazıyor.${extra}`;
