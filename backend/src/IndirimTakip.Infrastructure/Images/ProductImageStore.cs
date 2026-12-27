@@ -75,23 +75,11 @@ public sealed class ProductImageStore(
 
         try
         {
-            var client = httpClientFactory.CreateClient(HttpClientAdi);
-            using var yanit = await client.GetAsync(
-                kaynakAdres, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            if (!yanit.IsSuccessStatusCode)
+            using var tampon = await KaynagiIndirAsync(kaynakAdres, cancellationToken);
+            if (tampon is null)
                 return null;
 
-            // Sunucu boyutu bildiriyorsa ve tavanı aşıyorsa gövde hiç
-            // indirilmiyor. Bildirmiyorsa aşağıdaki okuma sınırı koruyor.
-            if (yanit.Content.Headers.ContentLength > options.EnFazlaBayt)
-                return null;
-
-            await using var kaynak = await yanit.Content.ReadAsStreamAsync(cancellationToken);
-            using var tampon = new MemoryStream();
-            await KopyalaAsync(kaynak, tampon, options.EnFazlaBayt, cancellationToken);
-            tampon.Position = 0;
-
-            var webp = await KucultAsync(tampon, options.Kalite, cancellationToken);
+            var webp = await KucultAsync(tampon, options.Kalite, EnFazlaKenar, cancellationToken);
 
             Directory.CreateDirectory(options.Dizin);
 
@@ -122,11 +110,54 @@ public sealed class ProductImageStore(
     }
 
     /// <summary>
-    /// Görseli uzun kenarı en fazla <see cref="EnFazlaKenar"/> olacak şekilde
+    /// Mağazadaki görselin, uzun kenarı en fazla <paramref name="kenar"/> olan bir
+    /// kopyası; diske yazılmıyor. Alınamazsa null.
+    /// </summary>
+    /// <remarks>
+    /// Haftalık afiş botu için (afis/): sitedeki 400 piksellik kopya 1080 piksellik
+    /// afişte bulanık duruyor. Bot mağazaya kendisi gitmiyor; istek buradaki imzalı
+    /// istemciden çıkıyor ve bota yeniden kodlanmış görsel ulaşıyor.
+    /// </remarks>
+    public async Task<byte[]?> BuyukKopyaAsync(string kaynakAdres, int kenar, CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var tampon = await KaynagiIndirAsync(kaynakAdres, cancellationToken);
+            return tampon is null ? null : await KucultAsync(tampon, 90, kenar, cancellationToken);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "Büyük görsel alınamadı: {Adres}", kaynakAdres);
+            return null;
+        }
+    }
+
+    private async Task<MemoryStream?> KaynagiIndirAsync(string kaynakAdres, CancellationToken cancellationToken)
+    {
+        var client = httpClientFactory.CreateClient(HttpClientAdi);
+        using var yanit = await client.GetAsync(
+            kaynakAdres, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+        if (!yanit.IsSuccessStatusCode)
+            return null;
+
+        // Sunucu boyutu bildiriyorsa ve tavanı aşıyorsa gövde hiç
+        // indirilmiyor. Bildirmiyorsa aşağıdaki okuma sınırı koruyor.
+        if (yanit.Content.Headers.ContentLength > options.EnFazlaBayt)
+            return null;
+
+        await using var kaynak = await yanit.Content.ReadAsStreamAsync(cancellationToken);
+        var tampon = new MemoryStream();
+        await KopyalaAsync(kaynak, tampon, options.EnFazlaBayt, cancellationToken);
+        tampon.Position = 0;
+        return tampon;
+    }
+
+    /// <summary>
+    /// Görseli uzun kenarı en fazla <paramref name="kenar"/> olacak şekilde
     /// küçültüp WebP'e çevirir. Ağ ve diskten ayrı tutuldu ki asıl dönüşüm
     /// teste bağlanabilsin.
     /// </summary>
-    internal static async Task<byte[]> KucultAsync(Stream girdi, int kalite, CancellationToken cancellationToken)
+    internal static async Task<byte[]> KucultAsync(Stream girdi, int kalite, int kenar, CancellationToken cancellationToken)
     {
         // PİKSEL SINIRI, KOD ÇÖZMEDEN ÖNCE (güvenlik incelemesi, 26 Eylül).
         // Bayt sınırı yetmiyor: birkaç kB'lık bir dosya başlığında 30000x30000
@@ -145,12 +176,12 @@ public sealed class ProductImageStore(
         // KÜÇÜKSE BÜYÜTÜLMÜYOR: Max modu yalnızca sınırı aşan kenarı
         // indiriyor, zaten küçük olan görsel olduğu gibi kalıyor. Büyütmek
         // bayt ekler, görüntü eklemez.
-        if (gorsel.Width > EnFazlaKenar || gorsel.Height > EnFazlaKenar)
+        if (gorsel.Width > kenar || gorsel.Height > kenar)
         {
             gorsel.Mutate(x => x.Resize(new ResizeOptions
             {
                 Mode = ResizeMode.Max,
-                Size = new Size(EnFazlaKenar, EnFazlaKenar),
+                Size = new Size(kenar, kenar),
             }));
         }
 

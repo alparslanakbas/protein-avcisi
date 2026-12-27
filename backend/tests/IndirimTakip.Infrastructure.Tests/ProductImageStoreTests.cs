@@ -79,7 +79,7 @@ public class ProductImageStoreTests
     {
         using var girdi = SahteGorsel(1200, 900);
 
-        var webp = await ProductImageStore.KucultAsync(girdi, 78, CancellationToken.None);
+        var webp = await ProductImageStore.KucultAsync(girdi, 78, ProductImageStore.EnFazlaKenar, CancellationToken.None);
 
         Assert.NotEmpty(webp);
         // WebP kabı: "RIFF" + boyut + "WEBP".
@@ -100,7 +100,7 @@ public class ProductImageStoreTests
     {
         using var girdi = SahteGorsel(150, 150);
 
-        var webp = await ProductImageStore.KucultAsync(girdi, 78, CancellationToken.None);
+        var webp = await ProductImageStore.KucultAsync(girdi, 78, ProductImageStore.EnFazlaKenar, CancellationToken.None);
 
         using var sonuc = SixLabors.ImageSharp.Image.Load(webp);
         Assert.Equal(150, sonuc.Width);
@@ -119,10 +119,38 @@ public class ProductImageStoreTests
         using var girdi = new MemoryStream(BmpBasligi(30_000, 30_000));
 
         var hata = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => ProductImageStore.KucultAsync(girdi, 78, CancellationToken.None));
+            () => ProductImageStore.KucultAsync(girdi, 78, ProductImageStore.EnFazlaKenar, CancellationToken.None));
 
         Assert.Contains("piksel sınırını aştı", hata.Message);
         Assert.Contains("30000x30000", hata.Message);
+    }
+
+    /// <summary>
+    /// Afiş botunun aldığı kopya: mağazanın görseli 1200 piksele iniyor, diske yazılmıyor; mağaza
+    /// görseli vermiyorsa null (bot o zaman 400 piksellik kopyayla çiziyor).
+    /// </summary>
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.OK, 1200)]
+    [InlineData(System.Net.HttpStatusCode.NotFound, null)]
+    public async Task Buyuk_kopya_1200_piksel_ve_diske_yazilmiyor(System.Net.HttpStatusCode kod, int? genislik)
+    {
+        using var girdi = SahteGorsel(3000, 1500);
+        var dizin = Path.Combine(Path.GetTempPath(), "buyuk-kopya-" + Guid.NewGuid().ToString("N"));
+        var depo = new ProductImageStore(
+            new SabitYanit(kod, girdi.ToArray()), new ProductImageOptions { Dizin = dizin }, NullLogger<ProductImageStore>.Instance);
+
+        var webp = await depo.BuyukKopyaAsync("https://ornek.com/a.png", 1200, CancellationToken.None);
+
+        Assert.False(Directory.Exists(dizin));
+        Assert.Equal(genislik, webp is null ? null : SixLabors.ImageSharp.Image.Identify(webp).Width);
+    }
+
+    private sealed class SabitYanit(System.Net.HttpStatusCode kod, byte[] govde) : HttpMessageHandler, IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(kod) { Content = new ByteArrayContent(govde) });
     }
 
     // Sıkıştırmasız 24 bit BMP'nin yalnızca başlığı (14 + 40 bayt), piksel yok.

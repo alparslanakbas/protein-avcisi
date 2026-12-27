@@ -5,6 +5,7 @@ using IndirimTakip.Infrastructure.Articles;
 using IndirimTakip.Infrastructure.Catalog;
 using IndirimTakip.Infrastructure.Coupons;
 using IndirimTakip.Infrastructure.Deals;
+using IndirimTakip.Infrastructure.Images;
 using IndirimTakip.Infrastructure.Scraping;
 using IndirimTakip.Infrastructure.Subscribers;
 using Microsoft.EntityFrameworkCore;
@@ -446,6 +447,15 @@ internal static class AdminKatalogEndpoints
                 .ToListAsync(ct);
 
             return Results.Ok(kuponlar);
+        }).RequireAdminKey(adminApiKey);
+
+        // Haftalık afiş botunun ürün görseli (afis/bot.py): mağazadaki büyük hâli, en çok 1200 piksel.
+        app.MapGet("/api/dev/products/{id:int}/buyuk-gorsel", async (
+            int id, AppDbContext db, ProductImageStore gorseller, CancellationToken ct) =>
+        {
+            var adres = await db.Products.Where(p => p.Id == id).Select(p => p.ImageUrl).FirstOrDefaultAsync(ct);
+            var gorsel = adres is null ? null : await gorseller.BuyukKopyaAsync(adres, 1200, ct);
+            return gorsel is null ? Results.NotFound() : Results.Bytes(gorsel, "image/webp");
         }).RequireAdminKey(adminApiKey);
 
         // Porsiyon (servis) büyüklüğü çıkarımı, açıklamalar DB'ye yazıldıktan SONRA

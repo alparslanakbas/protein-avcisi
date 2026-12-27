@@ -125,3 +125,23 @@ toplayiciyi_guncelle() {
 }
 
 toplayiciyi_guncelle
+
+# HAFTALIK AFİŞ BOTU (afis/, "afis" servisi). Yukarıdaki "docker compose build"
+# profili yüzünden onu atlıyor. Yalnız dosyaları değiştiyse derleniyor: derleme
+# önbelleği her gece temizlendiği için yoksa her yayın dakikalarca uzardı.
+# Testleri derlemenin içinde; geçmezse yayın kırmızı olur, eski imaj yerinde kalır.
+afis_botunu_guncelle() {
+  local simdiki kurulu
+  simdiki=$(git log -1 --format=%H -- afis frontend/public/brand/logo-2@3x.png)
+  kurulu=$(docker image inspect -f '{{index .Config.Labels "afis-surum"}}' protein-avcisi-afis 2>/dev/null || true)
+  if [ "$kurulu" = "$simdiki" ]; then
+    echo "Afiş botu güncel (${kurulu:0:7}), derlenmedi."
+    return 0
+  fi
+  AFIS_SURUM=$simdiki docker compose --profile afis build afis
+  # Yalnız bu imajın adsız kalan eski hâli.
+  docker image prune -f --filter label=afis-surum
+  echo "Afiş botu derlendi: ${simdiki:0:7}."
+}
+
+afis_botunu_guncelle

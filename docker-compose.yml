@@ -202,6 +202,42 @@ services:
     depends_on:
       - backend
 
+  # Haftalık Instagram afişi (afis/bot.py). Sürekli çalışan bir servis DEĞİL: profili yüzünden "up" ve
+  # "build" onu atlıyor. Sunucudaki cron salı günleri açıyor (scripts/afis.sh), iş bitince konteyner
+  # siliniyor; imajını scripts/deploy.sh yalnız dosyaları değişince derliyor.
+  afis:
+    profiles: ["afis"]
+    image: protein-avcisi-afis
+    build:
+      context: ./afis
+      additional_contexts:
+        marka: ./frontend/public/brand
+      labels:
+        afis-surum: ${AFIS_SURUM:-}
+    # Tarayıcının geride bıraktığı alt süreçleri toplayan küçük bir init.
+    init: true
+    cgroup_parent: proteinavcisi.slice
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    environment:
+      - AFIS_API=http://backend:8080
+      - ADMIN_API_KEY=${ADMIN_API_KEY}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_YONETICI_SOHBET=${TELEGRAM_YONETICI_SOHBET:-}
+    volumes:
+      # Durum, geçmiş ve Instagram anahtarı; başka hiçbir konteynere bağlı değil.
+      - afis_veri:/veri
+      # Ürün görsellerinin yalnız afis/ alt dizini: Telegram ve Instagram görseli açık bir adresten
+      # çekiyor, onu da arka uç sunuyor (/api/gorsel/afis/...). Bot ürün görsellerini göremiyor.
+      - type: volume
+        source: urun_gorsel
+        target: /gorsel
+        volume:
+          subpath: afis
+
   caddy:
     # Sabit sürüm; nedeni db servisindekiyle aynı.
     image: caddy:2.11.9-alpine
@@ -251,6 +287,7 @@ networks:
     external: true
 
 volumes:
+  afis_veri:
   urun_gorsel:
   caddy_data:
   caddy_config:

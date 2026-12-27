@@ -1,0 +1,365 @@
+"""Botun akışı sahte arka uç, Telegram ve Instagram'la. Ağa çıkmaz; imaj derlenirken de koşuyor (Dockerfile).
+
+    python -m unittest        (afis/ klasöründen)
+"""
+import contextlib, datetime as dt, io, json, os, re, sys, tempfile, threading, unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image
+
+GECICI = tempfile.TemporaryDirectory()
+VERI, YAYIN = Path(GECICI.name, "veri"), Path(GECICI.name, "gorsel")
+ANAHTAR, BOT = "GIZLI-INSTAGRAM-ANAHTARI", "123:GIZLI-BOT-ANAHTARI"
+
+
+def resim(renk="white"):
+    im = Image.new("RGB", (300, 400), renk)
+    im.paste("navy", (60, 80, 240, 400))
+    b = io.BytesIO()
+    im.save(b, "PNG")
+    return b.getvalue()
+
+
+class Sahte(BaseHTTPRequestHandler):
+    """Bütün karşı taraflar tek sunucuda; istekler `istekler` listesinde birikiyor."""
+
+    def log_message(self, *_):
+        pass
+
+    def yanit(self, veri, kod=200, tur="application/json"):
+        govde = veri if isinstance(veri, bytes) else json.dumps(veri).encode()
+        self.send_response(kod)
+        self.send_header("Content-Type", tur)
+        self.send_header("Content-Length", str(len(govde)))
+        self.end_headers()
+        self.wfile.write(govde)
+
+    def do_GET(self):
+        self.karsila(None)
+
+    def do_POST(self):
+        self.karsila(json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"null"))
+
+    def karsila(self, govde):
+        d, yol = self.server.dunya, self.path
+        d.istekler.append((self.command, yol, govde, dict(self.headers)))
+        if yol.startswith("/bot"):
+            return self.telegram(d, yol.rsplit("/", 1)[1], govde)
+        if yol.startswith(("/v27.0/", "/refresh_access_token")):
+            return self.instagram(d, yol, govde)
+        if yol.startswith("/api/deals"):
+            return self.yanit({"items": [u for u in d.urunler if u["productId"] not in d.zamlanan]})
+        if yol.startswith("/api/dev/ingest/"):
+            d.okundu = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=5)
+            return self.yanit({}, 202)
+        if yol.endswith("/price-history?days=90"):
+            u = next(u for u in d.urunler if f"/{u['productId']}/" in yol)
+            gun = lambda n: (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=n)).isoformat()
+            return self.yanit({"points": [{"scrapedAt": gun(n), "price": u["currentPrice"] if n < 5 else u["referencePrice"]} for n in range(89, -1, -1)]})
+        if yol.endswith("/buyuk-gorsel"):
+            return self.yanit(resim(), tur="image/png") if self.headers["X-Admin-Key"] == "yonetim" else self.yanit({}, 401)
+        if yol.startswith("/api/products/"):
+            return self.yanit({"scrapedAt": d.okundu.isoformat()})
+        return self.yanit(resim(), tur="image/png")
+
+    def telegram(self, d, yontem, govde):
+        if d.telegram_yok:
+            return self.connection.close()
+        if yontem == "getUpdates":
+            if govde.get("offset", 0) < 0:
+                return self.yanit({"ok": True, "result": d.basislar[-1:]})
+            return self.yanit({"ok": True, "result": [b for b in d.basislar if b["update_id"] >= govde["offset"]]})
+        d.sira += 1
+        return self.yanit({"ok": True, "result": [] if yontem == "sendMediaGroup" else {"message_id": d.sira}})
+
+    def instagram(self, d, yol, govde):
+        if yol.startswith("/refresh_access_token"):
+            return self.yanit(*d.yenileme)
+        if self.headers["Authorization"] != f"Bearer {d.beklenen_anahtar}":
+            return self.yanit({"error": {"message": "Invalid OAuth access token", "code": 190}}, 401)
+        if yol.endswith("/media") and self.command == "POST":
+            if d.red:
+                return self.yanit({"error": {"message": "x", "code": 9004, "error_subcode": 2207052, "error_user_msg": "Görsel alınamadı"}}, 400)
+            d.sira += 1
+            return self.yanit({"id": f"kap{d.sira}"})
+        if yol.endswith("/media_publish"):
+            d.yayinlanan.append(govde["creation_id"])
+            if d.cevapsiz:
+                return self.connection.close()
+            return self.yanit({"id": f"medya{len(d.yayinlanan)}"})
+        if "/kap" in yol:
+            return self.yanit({"status_code": "PUBLISHED" if yol.split("/kap")[1].split("?")[0] in "".join(d.yayinlanan) else "FINISHED"})
+        if "/media?" in yol:
+            return self.yanit({"data": [{"id": "medya1"}]})
+        if "permalink" in yol:
+            return self.yanit({"permalink": "https://www.instagram.com/p/deneme/"})
+        return self.yanit({"data": [{"user_id": "17", "username": "deneme.hesap", "account_type": "BUSINESS"}]})
+
+
+def urun(no, marka, tur, yuzde, bayi=None, ad="Deneme Ürünü 500 Gr", boy="500 Gr"):
+    return {"productId": no, "productName": f"{marka} {ad}", "brandName": marka, "category": tur, "size": boy, "seller": bayi, "currentPrice": 1000.0 - yuzde * 10,
+            "referencePrice": 1000.0, "discountPercent": yuzde, "isGoodTimeToBuy": True, "inStock": True, "isStale": False,
+            "imageUrl": f"{os.environ['AFIS_API']}/api/gorsel/{no}.webp", "lowestSince": "2026-09-02T10:00:00.123+00:00"}
+
+
+SUNUCU = ThreadingHTTPServer(("127.0.0.1", 0), Sahte)
+SUNUCU.daemon_threads = True
+threading.Thread(target=SUNUCU.serve_forever, daemon=True).start()
+KOK = f"http://127.0.0.1:{SUNUCU.server_port}"
+os.environ.update(AFIS_API=KOK, AFIS_TELEGRAM=KOK, AFIS_GRAPH=KOK, AFIS_VERI=str(VERI), AFIS_YAYIN=str(YAYIN), TELEGRAM_BOT_TOKEN=BOT,
+                  TELEGRAM_YONETICI_SOHBET="42", ADMIN_API_KEY="yonetim")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import afis, bot  # noqa: E402  (ortam değişkenlerinden sonra)
+
+
+def sahte_cizim(urunler, gun, hedef, gecici):
+    adlar = ["1-afis"] + [f"{k}-urun-{d['productId']}" for k, d in enumerate(urunler, 2)] + ["hikaye"]
+    for ad in adlar:
+        Image.new("RGB", (108, 135)).save(hedef / f"{ad}.png")
+    return [hedef / f"{ad}.png" for ad in adlar]
+
+
+class BotTesti(unittest.TestCase):
+    def setUp(self):
+        for k in (VERI, YAYIN):
+            bot.shutil.rmtree(k, ignore_errors=True)
+            k.mkdir(parents=True)
+        self.d = SUNUCU.dunya = mock.Mock(
+            istekler=[], basislar=[], yayinlanan=[], zamlanan=set(), sira=100, red=False, cevapsiz=False, telegram_yok=False, beklenen_anahtar=ANAHTAR,
+            okundu=dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), yenileme=({"access_token": "YENI", "expires_in": 5184000}, 200),
+            urunler=[urun(1, "Alfa", "kreatin", 50), urun(2, "Beta", "vitamin", 40), urun(3, "Gama", "protein-tozu", 30), urun(4, "Delta", "amino-asitler", 20, "protein7.com"),
+                     urun(5, "Epsilon", "pre-workout", 15), urun(6, "Zeta", "kilo-hacim", 14), urun(7, "Eta", "kreatin", 12), urun(8, "Teta", "protein-tozu", 11)])
+        self.anahtar_yaz()
+        self.cikti = io.StringIO()
+        for y in (mock.patch.object(bot.time, "sleep"), mock.patch.object(afis, "hepsini_ciz", sahte_cizim),
+                  contextlib.redirect_stdout(self.cikti), contextlib.redirect_stderr(self.cikti)):
+            y.__enter__()
+            self.addCleanup(y.__exit__, None, None, None)
+
+    def tearDown(self):
+        """Hiçbir akış anahtarları günlüğe ya da mesaja yazmamalı."""
+        yazilan = self.cikti.getvalue() + json.dumps([i[2] for i in self.d.istekler])
+        for sir in (ANAHTAR, "YENI", BOT.split(":")[1]):
+            self.assertNotIn(sir, yazilan)
+
+    def anahtar_yaz(self, yas=0):
+        an = bot.simdi() - dt.timedelta(days=yas)
+        bot.yaz("instagram.json", {"anahtar": ANAHTAR, "hesap": "17", "ad": "deneme.hesap", "alindi": an.isoformat(), "bitis": (an + dt.timedelta(days=60)).isoformat()})
+
+    def bas(self, veri, kim=42):
+        self.d.basislar.append({"update_id": 900 + len(self.d.basislar), "callback_query": {"id": "c", "from": {"id": kim}, "data": f"{veri}|{afis.bugun()}"}})
+
+    def mesajlar(self):
+        return [i[2]["text"] for i in self.d.istekler if i[1].endswith(("/sendMessage", "/editMessageText"))]
+
+    def kaplar(self):
+        return [i[2] for i in self.d.istekler if i[0] == "POST" and i[1].endswith("/17/media")]
+
+    def durum(self):
+        return bot.oku("durum.json")
+
+    def test_hazirlar_paylasir_ikinci_kez_paylasmaz(self):
+        bot.hazirla(0)
+        album = next(i[2]["media"] for i in self.d.istekler if i[1].endswith("/sendMediaGroup"))
+        self.assertEqual(7, len(album))
+        self.assertRegex(album[0]["media"], r"^https://api\.proteinavcisi\.com\.tr/api/gorsel/afis/\d{4}-\d\d-\d\d-[0-9a-f]{8}/1-afis\.jpg$")
+        self.assertIn("12.00'de", self.mesajlar()[-1])
+        self.assertEqual(self.durum()["asama"], "hazir")
+
+        bot.paylas()
+        kaplar = self.kaplar()
+        self.assertEqual([True] * 6, [k.get("is_carousel_item") for k in kaplar[:6]])
+        self.assertTrue(kaplar[0]["image_url"].endswith("/1-afis.jpg"))
+        self.assertEqual("CAROUSEL", kaplar[6]["media_type"])
+        self.assertEqual(6, len(kaplar[6]["children"].split(",")))
+        self.assertIn("Beşi de son 60 günün", kaplar[6]["caption"])
+        self.assertEqual("STORIES", kaplar[7]["media_type"])
+        self.assertEqual(2, len(self.d.yayinlanan))
+        self.assertIn("https://www.instagram.com/p/deneme/", self.mesajlar()[-1])
+        self.assertEqual({"gun": str(afis.bugun()), "fiyat": 500.0, "marka": "Alfa", "tur": "kreatin"}, bot.oku("gecmis.json")["1"])
+        # Bayi ürünü yeniden okutulmuyor, markaların kendi siteleri okutuluyor.
+        self.assertEqual(["Alfa", "Beta", "Epsilon", "Gama"], sorted(i[1].rsplit("/", 1)[1] for i in self.d.istekler if "/ingest/" in i[1]))
+
+        bot.paylas()
+        self.assertEqual(2, len(self.d.yayinlanan))
+        with self.assertRaises(bot.BotHatasi):
+            bot.hazirla(0)
+
+    def test_gec_dugmesi_ve_geri_alma(self):
+        bot.hazirla(0)
+        self.bas("gec")
+        bot.paylas()
+        self.assertEqual("gecildi", self.durum()["asama"])
+        self.assertEqual([], self.kaplar())
+        self.bas("geri")
+        bot.paylas()
+        self.assertEqual("paylasildi", self.durum()["asama"])
+
+    def test_baskasinin_basisi_sayilmaz(self):
+        bot.hazirla(0)
+        self.bas("gec", kim=7)
+        bot.paylas()
+        self.assertEqual("paylasildi", self.durum()["asama"])
+
+    def test_baska_urunlerle_cizer(self):
+        self.d.urunler += [urun(9 + k, f"Marka{k}", t, 10) for k, t in enumerate(("kreatin", "vitamin", "amino-asitler"))]
+        bot.hazirla(0)
+        ilk = {u["id"] for u in self.durum()["urunler"]}
+        self.bas("yeniden")
+        bot.dinle(self.durum() | {}, 0)
+        ikinci = {u["id"] for u in self.durum()["urunler"]}
+        self.assertTrue(ikinci and not ilk & ikinci, (ilk, ikinci))
+        bot.paylas()
+        self.assertEqual(ikinci, {int(i) for i in bot.oku("gecmis.json")})
+
+    def test_zamlanan_urun_cikar(self):
+        bot.hazirla(0)
+        self.d.zamlanan = {2}
+        bot.paylas()
+        self.assertEqual(4, len(self.kaplar()[-2]["children"].split(",")))  # afiş + üç ürün: çift sayı kutu boş bırakır
+        self.assertIn("Üçü de son 60 günün", self.kaplar()[-2]["caption"])
+        self.assertIn("çıkardım: Beta Deneme Ürünü.", self.mesajlar()[-1])
+
+    def test_cogu_zamlanirsa_paylasmaz(self):
+        bot.hazirla(0)
+        self.d.zamlanan = {1, 2, 3}
+        bot.paylas()
+        self.assertEqual([], self.kaplar())
+        self.assertIn("Bu hafta paylaşmadım", self.mesajlar()[-1])
+
+    def test_cevapsiz_kalan_paylasim_yinelenmez(self):
+        bot.hazirla(0)
+        self.d.cevapsiz = True
+        bot.paylas()
+        self.assertEqual(2, len(self.d.yayinlanan))  # gönderi ve hikâye, birer kez
+        self.assertEqual("paylasildi", self.durum()["asama"])
+
+    def test_telegram_cevap_vermezse_anahtar_gunluge_dusmez(self):
+        self.d.telegram_yok = True  # bot anahtarı adresin içinde; tearDown günlükte arıyor
+        with mock.patch.object(sys, "argv", ["bot.py", "hazirla", "0"]), self.assertRaises(bot.Ulasilamadi):
+            bot.main()
+        self.assertIn("Ulasilamadi", self.cikti.getvalue())
+
+    def test_instagram_reddederse_haber_verir(self):
+        bot.hazirla(0)
+        self.d.red = True
+        with mock.patch.object(sys, "argv", ["bot.py", "paylas"]), self.assertRaises(SystemExit):
+            bot.main()
+        self.assertEqual([], self.d.yayinlanan)
+        self.assertIn("Görsel alınamadı", self.mesajlar()[-1])
+
+    def test_anahtar_yokken_elle_paylasim(self):
+        (VERI / "instagram.json").unlink()
+        bot.hazirla(0)
+        self.assertIn("kendim paylaşamıyorum", self.mesajlar()[-1])
+        self.anahtar_yaz()  # sabah mesajından sonra eklenen anahtar o gün paylaştırmıyor: elle paylaşılmış olabilir
+        bot.paylas()
+        self.assertEqual([], self.kaplar())
+        self.assertEqual(5, len(bot.oku("gecmis.json")))
+
+    def test_anahtar_her_hafta_yenilenir(self):
+        self.anahtar_yaz(yas=8)
+        self.d.beklenen_anahtar = "YENI"
+        bot.hazirla(0)
+        self.assertEqual("YENI", bot.oku("instagram.json")["anahtar"])
+        bot.paylas()
+        self.assertEqual("paylasildi", self.durum()["asama"])
+
+    def test_yenilenemeyen_anahtar_uyari_verir(self):
+        self.anahtar_yaz(yas=50)
+        self.d.yenileme = ({"error": {"message": "x", "code": 190}}, 400)
+        bot.hazirla(0)
+        self.assertRegex(self.mesajlar()[-1], r"yenilenemedi, (9|10) gün sonra")
+        self.anahtar_yaz(yas=61)
+        bot.hazirla(0)
+        self.assertIn("süresi dolmuş", self.mesajlar()[-1])
+        self.assertFalse(self.durum()["otomatik"])
+
+    def test_yeterli_urun_yoksa_soyler(self):
+        self.d.zamlanan = set(range(3, 9))
+        bot.hazirla(0)
+        self.assertIn("yetecek ürün yok", self.mesajlar()[-1])
+        bot.paylas()
+        self.assertEqual([], self.kaplar())
+
+    def test_anahtar_komutu(self):
+        (VERI / "instagram.json").unlink()
+        with mock.patch.object(bot.getpass, "getpass", return_value=f" {ANAHTAR} "), mock.patch("builtins.input", return_value="h"), self.assertRaises(SystemExit):
+            bot.anahtar()
+        self.assertFalse((VERI / "instagram.json").exists())
+        with mock.patch.object(bot.getpass, "getpass", return_value=f" {ANAHTAR} "), mock.patch("builtins.input", return_value="e"):
+            bot.anahtar()
+        self.assertEqual("17", bot.oku("instagram.json")["hesap"])
+        if os.name == "posix":
+            self.assertEqual(0o600, (VERI / "instagram.json").stat().st_mode & 0o777)
+
+
+class SecimTesti(unittest.TestCase):
+    def sec(self, urunler, gecmis=None):
+        with mock.patch.object(afis, "cek", return_value=resim()):
+            return [d["productId"] for d in afis.sec(urunler, 5, gecmis or {}, dt.date(2026, 12, 29))]
+
+    def test_buyuk_kutu_aranan_turden_ve_buyuk_boy(self):
+        self.assertEqual(3, self.sec([urun(1, "A", "vitamin", 50), urun(2, "B", "kreatin", 40, boy="150 Gr"), urun(3, "C", "kreatin", 20)])[0])
+
+    def test_ayni_markanin_ayni_turu_uc_hafta_gelmez(self):
+        gecmis = {"77": {"gun": "2026-12-15", "fiyat": 1, "marka": "A", "tur": "kreatin"}}
+        hepsi = [urun(1, "A", "kreatin", 50), urun(2, "A", "vitamin", 40), urun(3, "B", "kreatin", 30), urun(4, "C", "amino-asitler", 20)]
+        self.assertEqual([3, 2, 4], self.sec(hepsi, gecmis))
+
+    def test_gecen_haftadan_en_cok_iki_marka_ve_en_buyuk_dususler(self):
+        gecmis = {str(90 + k): {"gun": "2026-12-22", "fiyat": 1, "marka": m, "tur": "yulaf"} for k, m in enumerate("ABC")}
+        hepsi = [urun(1, "A", "vitamin", 50), urun(2, "B", "kreatin", 40), urun(3, "C", "amino-asitler", 30),
+                 urun(4, "D", "pre-workout", 20), urun(5, "E", "kilo-hacim", 15), urun(6, "F", "yulaf", 10)]
+        self.assertEqual([2, 1, 4, 5, 6], self.sec(hepsi, gecmis))
+
+    def test_bir_bayiden_en_cok_iki_urun(self):
+        turler = ("kreatin", "vitamin", "amino-asitler", "protein-tozu", "kilo-hacim", "pre-workout", "yulaf")
+        hepsi = [urun(k, f"M{k}", t, 50 - k, "protein7.com" if k < 4 else None) for k, t in enumerate(turler)]
+        self.assertEqual([0, 1, 4, 5, 6], self.sec(hepsi))
+        self.assertEqual([0, 1, 2, 3, 4], self.sec(hepsi[:5]))  # afiş dolmuyorsa sınır kalkıyor
+
+
+class MetinTesti(unittest.TestCase):
+    def test_kisa_ad(self):
+        for marka, bayi, ad, beklenen in (
+                ("HIQ", None, "HIQ ALPHA MAN 30 CAPS.", "Alpha Man"), ("HIQ", None, "HIQ Zma + 60 Kapsül", "ZMA"), ("HIQ", None, "HIQ High Pro+ 2 Kg", "High Pro+"),
+                ("HIQ", None, "HIQ Pure İsolate 510g", "Pure Isolate"), ("HIQ", None, "HIQ Bcaa Nrg 390g", "BCAA NRG"),
+                ("HIQ", None, "HIQ Creatine %100 Monohydrate 1000g Unflavored - Limited Edition", "Creatine %100 Monohydrate Aromasız"),
+                ("HIQ", None, "HIQ Omega 3 Pure 30 Softjel", "Omega 3 Pure"), ("Grizzone", None, "NEURO-MAG MAGNEZYUM", "Neuro-Mag Magnezyum"),
+                ("Muscle Pump", None, "Muscle Pump ZMA+ARGİNİNE 90 Kapsül", "ZMA+Arginine"), ("Grizzone", None, "SİNDİRİM ENZİMLERİ", "Sindirim Enzimleri"),
+                ("Nutrend", "protein7.com", "Nutrend BCAA Powder 4:1:1 Powder 500gr BCAA Nutrend Yenilenen Fiyatlar", "BCAA Powder 4:1:1")):
+            self.assertEqual(beklenen, afis.kisa_ad({"productId": 0, "productName": ad, "brandName": marka, "seller": bayi}, {}))
+
+    def test_afise_girmeyenler(self):
+        for ad in ("HIQ High Pro Protein Bar 12*55g", "Prime L-Arginine 24 Adet x 8 gram", "Bar 50gr 24 Adet", "Olimp Tribusteron 90", "HIQ Gh-Up 60 Kapsül",
+                   "Thermo Burner", "L-Carnitine 1000", "Mega Pack"):
+            self.assertTrue(afis.AD_DISI.search(afis.sade(ad)), ad)
+        for ad in ("Creatine Monohydrate", "ISO 100 Hydrolyzed", "BCAA 2:1:1 Powder 400gr", "Omega 3 D3+K2"):
+            self.assertFalse(afis.AD_DISI.search(afis.sade(ad)), ad)
+
+    def test_boy(self):
+        for boy, birim, belli in (("1.2 Kg", "1,2 kg", True), ("5000 Gr", "5 kg", True), ("90 Softjel", "90 softjel", True), ("36 Gr", "36 g", False), (None, "", False)):
+            self.assertEqual((birim, belli), (afis.boy_yaz({"size": boy}), afis.boyu_belli({"size": boy})))
+
+
+class CizimTesti(unittest.TestCase):
+    """Gerçek tarayıcıyla tek sayfa: tarayıcı, yazı tipi ve logo yerinde mi."""
+
+    def test_afis_ciziliyor(self):
+        d = [urun(k, f"Marka {k}", "kreatin", 10 + k) for k in range(3)]
+        with mock.patch.object(afis, "cek", side_effect=lambda yol, **k: resim() if k.get("ikili") else {"points": [
+                {"scrapedAt": (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=n)).isoformat(), "price": 900 if n < 9 else 1000} for n in range(90)]}):
+            afis.hazirla(d, {}, lambda d: None)
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as g:
+            hedef = Path(g, "deneme.png")
+            afis.ciz(afis.tarayici_bul(), afis.afis(d, dt.date(2026, 12, 29), "", 1350), hedef, 1350, g)
+            im = Image.open(hedef).convert("RGB")
+        self.assertEqual((1080, 1350), im.size)
+        self.assertEqual((14, 17, 34), im.getpixel((540, 1340)))  # alt bant: CSS uygulanmış
+
+
+if __name__ == "__main__":
+    unittest.main()

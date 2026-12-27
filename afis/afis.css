@@ -1,0 +1,123 @@
+/* Haftanın Avı afişi. Ölçüler piksel: 1080 genişlik Instagram'ın kendi genişliği.
+   Fikir: ürün kendi fiyat çizgisinin üstünde duruyor. Çizgi aynı anda market rafı ve kanıt;
+   yüksekliği sıfırdan başlıyor (raf yarıya iniyorsa fiyat yarıya inmiştir). */
+:root {
+  --mor: #6556e8;
+  --mor-koyu: #5446d1;
+  --gece: #0e1122;
+  --sari: #ffe21a;
+  --kirmizi: #e3002b;
+  --raf: #e4dfff;
+  --raf-yazi: #3d3496;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--mor); }
+body {
+  width: 1080px; color: var(--gece); overflow: hidden; position: relative;
+  font-family: Afis, sans-serif; font-stretch: 87.5%;
+  -webkit-font-smoothing: antialiased;
+}
+/* Başlıktan yayılan ışınlar: market broşürünün dili, iki yakın mor. */
+.isin {
+  position: absolute; inset: 0;
+  background: repeating-conic-gradient(from 0deg at 50% 108px, var(--mor) 0 7.5deg, var(--mor-koyu) 7.5deg 15deg);
+}
+.sayfa { position: relative; width: 1080px; height: 1350px; padding: 32px 40px 0; }
+
+/* Başlık */
+.bas { display: flex; align-items: flex-end; justify-content: space-between; height: 164px; padding-bottom: 11px; color: #fff; }
+.bas h1 {
+  font-size: 172px; line-height: 0.74; font-weight: 700; letter-spacing: -0.02em;
+  font-stretch: 75%; white-space: nowrap; display: flex; align-items: baseline;
+}
+.bas h1 svg { height: 121px; width: auto; fill: var(--sari); margin: 0 3px 0 26px; }
+.bas h1 .avi { color: var(--sari); }
+.tarih { text-align: right; line-height: 1; padding-bottom: 2px; }
+.tarih b { display: block; font-size: 96px; line-height: 0.74; font-weight: 700; font-stretch: 75%; }
+.tarih span { display: block; margin-top: 10px; font-size: 32px; font-weight: 600; }
+.alt { height: 62px; padding-top: 17px; color: #fff; font-size: 34px; line-height: 1; font-weight: 600; white-space: nowrap; }
+
+/* Hücreler */
+.hucreler { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hucre { position: relative; height: 274px; background: #fff; border-radius: 10px; overflow: hidden; }
+.hucre.buyuk { grid-column: 1 / -1; height: 416px; }
+.hucre svg.fiyat { position: absolute; left: 0; bottom: 0; }
+.urun { position: absolute; display: flex; align-items: flex-end; justify-content: center; }
+.urun img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; mix-blend-mode: multiply; }
+.hucre .urun { left: 42px; bottom: 72px; width: 200px; height: 192px; }
+.buyuk .urun { left: 84px; bottom: 104px; width: 390px; height: 298px; }
+.raf-yazi {
+  position: absolute; left: 18px; bottom: 15px; white-space: nowrap;
+  font-size: 22px; line-height: 1; font-weight: 600; font-stretch: 75%; color: var(--raf-yazi);
+}
+.buyuk .raf-yazi { left: 40px; bottom: 24px; font-size: 38px; }
+
+.ad { position: absolute; left: 252px; right: 12px; top: 16px; }
+.ad small { display: block; font-size: 23px; line-height: 1; font-weight: 600; color: var(--mor); }
+.ad strong { display: block; margin-top: 7px; font-size: 31px; line-height: 1; font-weight: 700; font-stretch: 75%; }
+.ad em { display: block; margin-top: 6px; font-size: 22px; line-height: 1.1; font-style: normal; font-weight: 400; color: #4a4f6a; }
+.buyuk .ad { left: 520px; right: 20px; top: 24px; }
+.buyuk .ad small { font-size: 32px; }
+.buyuk .ad strong { font-size: 52px; margin-top: 6px; }
+.buyuk .ad em { font-size: 29px; margin-top: 7px; }
+
+/* Raf etiketi: sahnenin tek gürültülü parçası */
+.etiket {
+  position: absolute; right: 14px; bottom: 16px; background: var(--sari); border-radius: 8px;
+  padding: 9px 14px 8px; min-width: 228px; box-shadow: 0 0 0 4px #fff;
+}
+.eski { font-size: 23px; line-height: 1; font-weight: 600; white-space: nowrap; }
+.eski s { text-decoration: none; position: relative; }
+.eski s::after { content: ""; position: absolute; left: -3px; right: -3px; top: 44%; height: 2px; background: var(--kirmizi); transform: rotate(-9deg); }
+.yeni { display: flex; align-items: flex-start; margin-top: 4px; font-weight: 700; font-stretch: 75%; letter-spacing: -0.01em; }
+.yeni .lira { font-size: 92px; line-height: 0.76; }
+.yeni .kurus { margin-left: 5px; font-size: 38px; line-height: 0.84; letter-spacing: 0; }
+.yeni .kurus i { display: block; font-style: normal; font-size: 30px; line-height: 1; margin-top: 5px; }
+.yer { margin-top: 10px; font-size: 20px; line-height: 1; font-weight: 600; white-space: nowrap; }
+.buyuk .etiket { right: 24px; bottom: 20px; padding: 14px 24px 12px; min-width: 456px; border-radius: 12px; box-shadow: 0 0 0 7px #fff; }
+.buyuk .eski { font-size: 34px; }
+.buyuk .eski s::after { height: 3px; }
+.buyuk .yeni { margin-top: 5px; }
+.buyuk .yeni .lira { font-size: 160px; }
+.buyuk .yeni .kurus { margin-left: 9px; font-size: 69px; }
+.buyuk .yeni .kurus i { font-size: 51px; margin-top: 7px; }
+.buyuk .yer { margin-top: 15px; font-size: 27px; }
+
+/* Yıldız */
+.yildiz { position: absolute; display: grid; place-items: center; color: #fff; font-weight: 700; font-stretch: 75%; }
+.yildiz svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--kirmizi); }
+.yildiz span { position: relative; line-height: 1; letter-spacing: -0.01em; }
+.hucre .yildiz { left: 5px; top: 5px; width: 84px; height: 84px; font-size: 35px; }
+.buyuk .yildiz { left: 12px; top: 12px; width: 162px; height: 162px; font-size: 70px; }
+
+/* Alt bant */
+.son { position: absolute; left: 0; right: 0; bottom: 0; height: 98px; background: var(--gece); color: #fff; display: flex; align-items: center; justify-content: space-between; padding: 0 40px; }
+.son img { display: block; height: 38px; }
+.son b { display: block; margin-top: 8px; font-size: 26px; line-height: 1; font-weight: 600; }
+.son p { font-size: 22px; line-height: 1.24; text-align: right; color: #d9dbea; }
+
+/* Hikâye: üstte 250, altta 320 piksel uygulamanın kendi düğmelerine kalıyor */
+body.hikaye .isin { background: repeating-conic-gradient(from 0deg at 50% 330px, var(--mor) 0 7.5deg, var(--mor-koyu) 7.5deg 15deg); }
+body.hikaye .sayfa { top: 226px; }
+body.hikaye .son { left: 40px; right: 40px; bottom: -12px; padding: 0 24px; border-radius: 10px; }
+
+/* Tek ürün sayfası (kaydırmalı gönderinin devamı) */
+.tek { position: absolute; left: 40px; right: 40px; top: 34px; bottom: 122px; background: #fff; border-radius: 14px; overflow: hidden; }
+.tek svg.fiyat { position: absolute; left: 0; bottom: 0; }
+.tek .urun { left: 30px; bottom: 300px; width: 490px; height: 610px; }
+.tek .ad { left: 44px; right: 44px; top: 40px; }
+.tek .ad small { font-size: 38px; }
+.tek .ad strong { font-size: 66px; margin-top: 10px; }
+.tek .ad em { font-size: 33px; margin-top: 14px; }
+.tek .etiket { right: 34px; bottom: 322px; padding: 20px 28px 18px; min-width: 470px; border-radius: 14px; box-shadow: 0 0 0 9px #fff; }
+.tek .eski { font-size: 40px; }
+.tek .eski s::after { height: 3px; }
+.tek .yeni { margin-top: 6px; }
+.tek .yeni .lira { font-size: 196px; }
+.tek .yeni .kurus { margin-left: 10px; font-size: 84px; }
+.tek .yeni .kurus i { font-size: 62px; margin-top: 12px; }
+.tek .yer { margin-top: 21px; font-size: 32px; }
+.tek .yildiz { left: auto; right: 110px; bottom: 660px; top: auto; width: 260px; height: 260px; font-size: 112px; }
+.tek .raf-yazi { left: 44px; bottom: 128px; font-size: 50px; }
+.tek .duzey { position: absolute; font-size: 29px; line-height: 1; font-weight: 600; color: var(--raf-yazi); }
+.tek .eksen { position: absolute; bottom: 26px; font-size: 26px; line-height: 1; color: var(--raf-yazi); }
