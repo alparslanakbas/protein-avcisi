@@ -1,9 +1,10 @@
+using System.Text.RegularExpressions;
 using HtmlAgilityPack;
 using IndirimTakip.Core.Scraping;
 
 namespace IndirimTakip.Infrastructure.Scraping.Ssn;
 
-public class SsnScraper(HttpClient httpClient) : IBrandScraper, IProductDetailFetcher
+public partial class SsnScraper(HttpClient httpClient) : IBrandScraper, IProductDetailFetcher
 {
     // Aksesuar/ekipman değil, sadece takviye kategorileri (projenin kapsamı).
     private static readonly string[] CategorySlugs =
@@ -95,7 +96,15 @@ public class SsnScraper(HttpClient httpClient) : IBrandScraper, IProductDetailFe
         // SSN besin değerini <table> olarak DEĞİL, aynı açıklama bloğunun
         // içinde "<strong>Etiket</strong> — değer<br>" satırları şeklinde
         // veriyor (gerçek bir ürün sayfasında doğrulandı, hiç tablo yok).
-        var nutritionJson = NutritionParser.BuildNutritionJson(HtmlNutritionExtractor.FromLabelDashValuePattern(contentNode));
+        // "Porsiyon Büyüklüğü: 1 Ölçek / 50 g (Tablo değerleri 100 g = 2 porsiyon içindir)": Rice Refuel'in tablosu
+        // porsiyonun değil 100 g'ın. Okunmayınca 50 g'lık porsiyonda 100 g'ın enerjisi görünüyordu (Aralık 2026, 4 ürün).
+        var yuzlukTablo = YuzlukTabloRegex().Match(HtmlEntity.DeEntitize(contentNode.InnerText));
+        var taban = yuzlukTablo.Success
+            ? yuzlukTablo.Groups[1].Value.StartsWith("m", StringComparison.OrdinalIgnoreCase) ? "100 ml" : "100 g"
+            : null;
+
+        var nutritionJson = NutritionParser.BuildNutritionJson(
+            HtmlNutritionExtractor.FromLabelDashValuePattern(contentNode), taban);
         var description = ExtractDescription(contentNode);
 
         return new ProductDetails(description, nutritionJson, NutritionParser.ExtractProteinGrams(nutritionJson));
@@ -117,4 +126,9 @@ public class SsnScraper(HttpClient httpClient) : IBrandScraper, IProductDetailFe
 
         return sections.Count == 0 ? null : string.Join("\n\n", sections);
     }
+
+    // "Tablo değerleri 100 g = …" ve "Tabloda değerler 100 g = …". "AMİNO ASİT PROFİLİ (100 g peyniraltı suyu proteininde)"
+    // ya da "100 g'da: 357 kcal" tutmuyor: onlarda asıl tablo porsiyon için.
+    [GeneratedRegex(@"tablo(?:da)?\s+de[ğĞ]erler[iİ]?\s+100\s*(gr?|ml)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex YuzlukTabloRegex();
 }
