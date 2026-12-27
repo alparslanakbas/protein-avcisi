@@ -1,4 +1,5 @@
-﻿using IndirimTakip.Infrastructure.Scraping;
+﻿using IndirimTakip.Infrastructure.Deals;
+using IndirimTakip.Infrastructure.Scraping;
 
 namespace IndirimTakip.Infrastructure.Tests;
 
@@ -158,6 +159,23 @@ public class ProductAttributeParserTests
 
         Assert.Contains("creatine", synonyms);
         Assert.Contains("kreatin", synonyms);
+    }
+
+    // "kreatin monohidrat" yazan 44 ürün görüyordu, "monohydrate" yazan 89 (27 Aralık 2026).
+    [Theory]
+    [InlineData("Monohidrat", "monohydrate")]
+    [InlineData("izolat", "isolate")]
+    [InlineData("argine", "arginine")]
+    [InlineData("Elektrolit", "electrolyte")]
+    [InlineData("C vitamini", "vitamin c")]
+    [InlineData("Vitamin D3", "d3")]
+    [InlineData("Balık yağı", "omega 3")]
+    [InlineData("Peynir altı suyu proteini", "whey")]
+    [InlineData("AROMASIZ", "unflavored")]
+    [InlineData("Yer fıstığı ezmesi", "peanut butter")]
+    public void GetSearchSynonyms_Turkce_yazilani_urun_adindaki_yazimla_buluyor(string yazilan, string addaki)
+    {
+        Assert.Contains(addaki, ProductAttributeParser.GetSearchSynonyms(DealsQueryService.NormalizeSearchText(yazilan)));
     }
 
     [Fact]

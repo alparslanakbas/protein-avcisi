@@ -410,23 +410,34 @@ public static partial class ProductAttributeParser
     // kategorideki ama birbirinden farklı bileşenler (ör. "glycine" ve
     // "taurine", ikisi de amino-asitler ama biri diğerinin eşanlamlısı değil)
     // BİLİNÇLİ OLARAK hiçbir grupta yer almıyor — kendi başlarına aranıyorlar.
+    //
+    // Yazılan sözcük buraya DealsQueryService.NormalizeSearchText'ten geçmiş gelir: küçük harf ve "ı" yerine "i".
+    // Gruptaki yazım da öyle olmalı ("aromasiz"), yoksa hiç eşleşmez.
     private static readonly string[][] SynonymGroups =
     [
         // protein-tozu
-        ["isolate", "izole"],
+        ["isolate", "izole", "izolat"],
+        ["hydrolyzed", "hydrolysed", "hidrolize"],
+        ["whey", "peynir alti suyu", "peynir alti suyu proteini"],
         ["casein", "kazein"],
         ["hipro", "high pro"],
         // kreatin (kategori zaten dar/tutarlı, ama tutarlılık için burada da var)
         ["creatine", "kreatin", "creapure"],
+        ["monohydrate", "monohydrat", "monohidrat"],
+        ["micronized", "micronize", "mikronize"],
         // amino-asitler — "amino"/"bcaa"/"eaa"/"glycine"/"taurine"/"theanine"/
         // "tyrosine"/"leucine" BİLİNÇLİ OLARAK burada yok, hepsi ayrı amino asit/
         // terim, birbirinin eşanlamlısı değil.
-        ["arginin", "arjinin"],
+        ["arginin", "arginine", "argine", "arjinin"], // "argine": iki ziyaretçi böyle yazıp ürünü bulamadı (Aralık 2026)
         ["sitrulin", "citrulline"],
         ["alanine", "alanin"],
-        ["glutamin", "glutapure"],
+        ["glutamin", "glutamine", "glutapure"],
+        ["taurin", "taurine"],
+        ["caffeine", "kafein"],
+        ["electrolyte", "elektrolit"],
         // pre-workout — "pump"/"nitric"/"hellfire"/"caffeine" ayrı kalıyor.
         ["pre workout", "preworkout", "pre-workout"],
+        ["nitric oxide", "nitrik oksit"],
         // l-carnitine-cla — "cla" BİLİNÇLİ OLARAK hariç, karnitinden farklı bir
         // bileşen (conjugated linoleic acid), karnitin aramasında çıkmamalı.
         ["l-carnitine", "karnitin", "carnitine", "alcar", "carnifit", "carnıfıt"],
@@ -439,9 +450,26 @@ public static partial class ProductAttributeParser
         // vitamin — 2026-08-24'te bulunan ilk vaka.
         ["magnezyum", "magnesium"],
         ["cinko", "çinko", "zinc"],
+        ["collagen", "kolajen", "kollajen"],
+        ["omega 3", "omega-3", "omega3", "fish oil", "balik yaği", "balik yagi"],
+        // Son dördü adında "multivitamin" yazmayan multivitaminler (BigJoy, Effive, Olimp).
+        ["multivitamin", "multi vitamin", "multi-vitamin", "multivit", "multibig", "multi1250", "multiple"],
+        // Türkçede "C vitamini" yazılıyor, ürün adında "Vitamin C" duruyor. Sözcük sözcük aranınca tek harf her üründe
+        // geçiyordu: "vitamin c" kolajeni ve Q10'u da getirip 434 ürün buluyordu, şimdi 52.
+        ["vitamin c", "c vitamini", "c vitamin", "ester-c"],
+        ["vitamin d", "d vitamini", "vitamin d3", "d3 vitamini", "d3 vitamin", "d3"],
+        ["vitamin b12", "b12 vitamini", "b12"],
+        ["vitamin e", "e vitamini"],
+        // aroma — mağaza İngilizce yazmış olabiliyor, Türkçe karakteri olmayan klavyeyle de aranıyor.
+        ["çikolata", "cikolata", "chocolate"],
+        ["çilek", "cilek", "strawberry"],
+        ["vanilya", "vanilla"],
+        ["muz", "banana"],
+        ["aromasiz", "unflavored", "unflavoured"],
         // saglikli-atistirmaliklar — "bar"/"atistirmalik" ayrı kalıyor.
         ["cookie", "kurabiye"],
         ["rice cake", "pirinc"],
+        ["fistik ezmesi", "fistiği ezmesi", "yer fistiği ezmesi", "yer fistigi ezmesi", "peanut butter"],
     ];
 
     public static IReadOnlyCollection<string> GetSearchSynonyms(string term)

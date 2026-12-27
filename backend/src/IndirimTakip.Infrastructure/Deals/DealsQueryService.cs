@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using IndirimTakip.Core.Entities;
 using IndirimTakip.Infrastructure.Images;
 using IndirimTakip.Infrastructure.Scraping;
@@ -84,6 +85,27 @@ public partial class DealsQueryService(
         string.IsNullOrWhiteSpace(value)
             ? string.Empty
             : value.Trim().Replace('İ', 'i').Replace('I', 'i').Replace('ı', 'i').ToLowerInvariant();
+
+    /// <summary>
+    /// Yazılanı ürün adında aranacak kelimelere böler. Her kelime bir alanda geçmek zorunda olduğu için kenardaki noktalama
+    /// ve gram yazımı aramayı boşa düşürüyordu: ad "300g", boy "300 Gr" iken "arginine powder 300 gr." hiçbir şey bulmuyordu.
+    /// Kilo olduğu gibi kalıyor: "5kg" yalnız 5'e inerse içinde 5 geçen her ürün gelir.
+    /// </summary>
+    internal static string[] AramaKelimeleri(string arama)
+    {
+        var yazilan = arama.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var kelimeler = yazilan
+            .Select(k => GramliSayi().Replace(k.Trim(AramaNoktalamasi), "$1"))
+            .Where(k => k is not ("" or "g" or "gr" or "gram"))
+            .Distinct()
+            .ToArray();
+        return kelimeler.Length > 0 ? kelimeler : yazilan;
+    }
+
+    private static readonly char[] AramaNoktalamasi = [.. ".,;:()[]/|\"'!?-&"];
+
+    [GeneratedRegex(@"^(\d{2,})(?:g|gr|gram|mg|ml)$")]
+    private static partial Regex GramliSayi();
 
     public async Task<PagedResult<DealDto>> GetDealsAsync(
         int referenceWindowDays,
@@ -270,7 +292,7 @@ public partial class DealsQueryService(
                 // 1974 ürünün 803'ünün (%41) adında markası geçmiyor, yani
                 // Hardline/West/ProteinOcean/Torq/BigJoy ürünleri "marka +
                 // ürün" yazan kullanıcıya hiç çıkmıyordu.
-                foreach (var kelime in searchTerm.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                foreach (var kelime in AramaKelimeleri(searchTerm))
                 {
                     var kelimeEsanlamlari = expandSearchSynonyms
                         ? ProductAttributeParser.GetSearchSynonyms(kelime)
