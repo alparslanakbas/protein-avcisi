@@ -1,0 +1,242 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><title>Haftanın Avı videosu</title>
+<style>body{margin:0;background:#222}canvas{display:block}</style><canvas id="t" width="1080" height="1920"></canvas>
+<script type="module">
+// Fikir: ürün kendi fiyat çizgisinin üstünde ilerliyor; fiyat düşünce raf alçalıyor, ürün de aşağı düşüyor. Raf sıfırdan
+// başlıyor: fiyat yarıya indiyse ürün rafın yarısı kadar düşer. Her düşüş vuruşa denk geliyor, ses bu yüzden sabit dosya.
+const { urunler, gun, ay, baslik, kareler } = await (await fetch('/veri.json')).json();
+const W = 1080, H = 1920, FPS = 30, VURUS = 60 / 90, SAHNE = 4 * VURUS, GIRIS = 2 * VURUS, CIKIS = 5 * VURUS;
+const SURE = GIRIS + urunler.length * SAHNE + CIKIS;
+const RENK = { mor: '#6556e8', koyu: '#5446d1', gece: '#0e1122', sari: '#ffe21a', kirmizi: '#e3002b', raf: '#e4dfff', bolme: '#d3ccfb', yazi: '#3d3496', gri: '#4a4f6a' };
+const UST = 396, TAVAN = 1240, SIFIR = 1800, X0 = 265, YOL_X = 540, GUN_PX = 20, ON = 300, ETIKET_X = 505, YERCEKIMI = 7000, UST_RAF = 1000, ALT_RAF = 1452;
+
+for (const [ad, dosya] of [['B7', 'BarlowCondensed-Bold'], ['B6', 'BarlowCondensed-SemiBold'], ['S6', 'BarlowSemiCondensed-SemiBold'], ['S4', 'BarlowSemiCondensed-Regular']]) {
+  const f = new FontFace(ad, `url(/yazi/${dosya}.ttf)`);
+  document.fonts.add(await f.load());
+}
+const gorselAl = async (yol) => { const r = new Image(); r.src = yol; await r.decode(); return createImageBitmap(r); };
+for (const u of urunler) u.resim = await gorselAl(u.gorsel);
+const logo = await gorselAl('/logo.png');
+
+const olc = document.createElement('canvas').getContext('2d');
+const en = (yazi, font) => { olc.font = font; return olc.measureText(yazi).width; };
+const sinirla = (x, a, b) => Math.min(b, Math.max(a, x));
+const yumusak = (x) => { x = sinirla(x, 0, 1); return x * x * (3 - 2 * x); };
+const cikis = (x) => 1 - (1 - sinirla(x, 0, 1)) ** 3;
+const patla = (x) => { x = sinirla(x, 0, 1); const c = 1.9; return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2; };
+const tl = (x) => { const [l, k] = x.toFixed(2).split('.'); return [l.replace(/\B(?=(\d{3})+$)/g, '.'), k === '00' ? '' : k]; };
+const tlDuz = (x) => { const [l, k] = tl(x); return `${l}${k ? ',' + k : ''} TL`; };
+
+// --- dünya: bütün ürünlerin rafı uç uca ---------------------------------------------------------
+const seviye = (u, fiyat) => SIFIR - Math.min(fiyat / u.eski, 1.25) * (SIFIR - TAVAN);
+const noktalar = []; // [x, y]: bu x'ten sonra raf y yüksekliğinde
+let C = 0;
+urunler.forEach((u, i) => {
+  const oran = u.resim.width / u.resim.height;
+  u.h = Math.min(565, 440 / oran, u.resim.height * 2); u.w = u.h * oran; u.ayak = u.w * .42;
+  u.bas = i ? C + W + 60 + ON : 900;
+  noktalar.push([u.bas - (i ? ON : 900), seviye(u, u.fiyatlar[0])]);
+  let sonDusus = null;
+  u.fiyatlar.forEach((f, g) => {
+    const y = seviye(u, f), once = noktalar.at(-1)[1];
+    if (Math.abs(y - once) < .5) return;
+    const x = u.bas + g * GUN_PX;
+    if (y > once) sonDusus = { x, h: y - once };
+    noktalar.push([x, y]);
+  });
+  u.dusus = sonDusus;
+  u.dur = Math.max(u.bas + u.fiyatlar.length * GUN_PX + 120, sonDusus ? sonDusus.x + u.ayak + 60 : 0);
+  C = u.C = u.dur - X0;
+  u.zemin = noktalar.at(-1)[1];
+  u.t = GIRIS + i * SAHNE;
+});
+const son = { x: C + W + 60, t: GIRIS + urunler.length * SAHNE };
+noktalar.push([son.x, ALT_RAF]);
+const zemin = (x) => { let a = 0, b = noktalar.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (noktalar[m][0] <= x) a = m; else b = m - 1; } return noktalar[a][1]; };
+const destek = (u, x) => { let y = zemin(x - u.ayak); for (const [n, ny] of noktalar) if (n > x - u.ayak && n < x + u.ayak) y = Math.min(y, ny); return y; };
+
+// --- kamera: düşüş tam vuruşta bitsin diye zaman noktalarından geçen, hiç geri gitmeyen eğri ----
+const K = [];
+const nokta = (t, c) => K.push([t, c]);
+urunler.forEach((u, i) => {
+  if (i) { nokta(u.t, urunler[i - 1].C); nokta(u.t + .4, u.bas - YOL_X); } else { nokta(0, u.bas - YOL_X); nokta(GIRIS, u.bas - YOL_X + 60); }
+  if (u.dusus) nokta(u.t + 2 * VURUS - Math.sqrt(2 * u.dusus.h / YERCEKIMI), u.dusus.x + u.ayak - YOL_X);
+  nokta(u.t + 1.6, u.C);
+});
+nokta(son.t, C); nokta(son.t + 1.0, son.x + 14); nokta(SURE + 1, son.x + 14);
+const egim = K.map((_, i) => {
+  if (!i || i === K.length - 1) return 0;
+  const [h0, h1] = [K[i][0] - K[i - 1][0], K[i + 1][0] - K[i][0]], [d0, d1] = [(K[i][1] - K[i - 1][1]) / h0, (K[i + 1][1] - K[i][1]) / h1];
+  if (d0 * d1 <= 0) return 0;
+  const [w0, w1] = [2 * h1 + h0, h1 + 2 * h0];
+  return (w0 + w1) / (w0 / d0 + w1 / d1);
+});
+const kamera = (t) => {
+  t = sinirla(t, 0, SURE);
+  let i = 0; while (i < K.length - 2 && K[i + 1][0] <= t) i++;
+  const [t0, c0] = K[i], [t1, c1] = K[i + 1], h = t1 - t0, s = (t - t0) / h;
+  return c0 * (1 + 2 * s) * (1 - s) ** 2 + egim[i] * h * s * (1 - s) ** 2 + c1 * s * s * (3 - 2 * s) + egim[i + 1] * h * s * s * (s - 1);
+};
+
+// --- ürünün düşüşü: sabit adımlı benzetim, sonucu kare kare okunuyor ----------------------------
+const ADIM = 1 / 480;
+for (const u of urunler) {
+  u.iz = []; u.inisler = [];
+  let y = destek(u, u.bas) - (u === urunler[0] ? YERCEKIMI * (VURUS / 2) ** 2 / 2 : 0), v = 0;
+  for (let n = 0; n * ADIM <= SURE + .1; n++) {
+    const x = sinirla(kamera(n * ADIM) + YOL_X, u.bas, u.dur), d = destek(u, x);
+    if (d < y - 1) { y = Math.max(d, y - 2600 * ADIM); v = y === d ? -520 : 0; } // basamak yukarı: tırmanıp hafif zıplıyor
+    else { v += YERCEKIMI * ADIM; y += v * ADIM; if (y >= d) { if (v > 260) u.inisler.push({ t: n * ADIM, v }); y = d; v = v > 900 ? -v * .16 : 0; } }
+    u.iz.push([x, y]);
+  }
+}
+const urunYeri = (u, t) => u.iz[Math.round(sinirla(t, 0, SURE) / ADIM)];
+const darbe = (u, t) => { let i = null; for (const d of u.inisler) if (d.t <= t) i = d; return i ? { gecen: t - i.t, g: Math.min(1, i.v / 1900) } : null; };
+
+// --- çizim -------------------------------------------------------------------------------------
+const yildizYolu = (r) => { const p = new Path2D(); for (let i = 0; i < 32; i++) { const a = i * Math.PI / 16, q = i % 2 ? r * .84 : r; p[i ? 'lineTo' : 'moveTo'](q * Math.cos(a), q * Math.sin(a)); } p.closePath(); return p; };
+const YILDIZ = yildizYolu(128);
+const BASLIK = baslik.map((p) => ({ renk: p.renk, yol: new Path2D(p.d), donusum: new DOMMatrix(p.donusum) }));
+
+function yazi(c, metin, x, y, font, renk, hiza = 'left') { c.font = font; c.fillStyle = renk; c.textAlign = hiza; c.fillText(metin, x, y); }
+
+function rafCiz(c, cam) {
+  const gorunen = noktalar.filter(([x], i) => x < cam + W + 20 && (noktalar[i + 1]?.[0] ?? 1e9) > cam - 20);
+  const yol = new Path2D();
+  gorunen.forEach(([x, y], i) => { const sx = i ? x - cam : -20; if (i) yol.lineTo(sx, gorunen[i - 1][1]); yol[i ? 'lineTo' : 'moveTo'](sx, y); });
+  yol.lineTo(W + 20, gorunen.at(-1)[1]);
+  const alan = new Path2D(yol); alan.lineTo(W + 20, SIFIR); alan.lineTo(-20, SIFIR); alan.closePath();
+  c.fillStyle = RENK.raf; c.fill(alan);
+  c.fillStyle = RENK.bolme; // haftalık bölmeler: raf kayarken zamanın geçtiği görülsün
+  for (const u of urunler) for (let g = 0; g < u.fiyatlar.length; g += 7) { const x = u.bas + g * GUN_PX - cam; if (x > -5 && x < W + 5) { const y = zemin(x + cam); c.fillRect(x - 2, y, 4, SIFIR - y); } }
+  c.strokeStyle = RENK.mor; c.lineWidth = 9; c.lineJoin = 'round'; c.stroke(yol);
+}
+
+function etiketCiz(c, u, cam, t) {
+  const g = t - (u.t + 2.5 * VURUS); if (g < 0) return;
+  const F = { eski: '40px S6', lira: '196px B7', kurus: '84px B7', tl: '62px B7', yer: '32px S6' };
+  const [lira, kurus] = tl(u.yeni), genislik = Math.max(en(tlDuz(u.eski), F.eski), en(lira, F.lira) + 10 + Math.max(en(',' + kurus, F.kurus), en('TL', F.tl)), en(u.yer, F.yer)) + 56;
+  const yuk = 306, x = u.C + ETIKET_X - cam, alt = u.zemin + 66, o = patla(g / .26);
+  const dar = Math.min(1, 452 / genislik); // sağdaki 120 px'te Instagram'ın düğmeleri duruyor
+  c.save(); c.translate(x, alt); c.scale(dar, dar); c.translate(genislik / 2, -yuk / 2); c.rotate((1 - sinirla(g / .26, 0, 1)) * -.22); c.scale(o, o); c.translate(-genislik / 2, -yuk / 2);
+  c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-10, -10, genislik + 20, yuk + 20, 24); c.fill();
+  c.fillStyle = RENK.sari; c.beginPath(); c.roundRect(0, 0, genislik, yuk, 15); c.fill();
+  yazi(c, tlDuz(u.eski), 28, 56, F.eski, RENK.gece);
+  const cz = cikis((g - .16) / .16), ew = en(tlDuz(u.eski), F.eski) + 8;
+  if (cz > 0) { c.strokeStyle = RENK.kirmizi; c.lineWidth = 5; c.beginPath(); c.moveTo(24, 54); c.lineTo(24 + ew * cz, 54 - 24 * cz); c.stroke(); }
+  yazi(c, lira, 28, 216, F.lira, RENK.gece);
+  const kx = 28 + en(lira, F.lira) + 10;
+  if (kurus) yazi(c, ',' + kurus, kx, 133, F.kurus, RENK.gece);
+  yazi(c, 'TL', kx + 2, 216, F.tl, RENK.gece);
+  yazi(c, u.yer, 28, 276, F.yer, RENK.gece);
+  c.restore();
+  const y = t - (u.t + 3 * VURUS); if (y < 0) return;
+  const b = patla(y / .22);
+  c.save(); c.translate(x + Math.min(genislik * dar - 46, 326), alt - yuk * dar - 116); c.rotate(-.14 - (1 - sinirla(y / .22, 0, 1)) * .9); c.scale(b, b);
+  c.fillStyle = RENK.kirmizi; c.fill(YILDIZ); c.textBaseline = 'middle'; yazi(c, `%${u.yuzde}`, 0, 8, '116px B7', '#fff', 'center'); c.restore();
+}
+
+function urunCiz(c, u, cam, t, egiklik) {
+  const [x, y] = urunYeri(u, t), sx = x - cam; if (sx < -500 || sx > W + 500) return;
+  const surer = x > u.bas && x < u.dur, d = darbe(u, t), e = d ? .13 * d.g * Math.exp(-13 * d.gecen) * Math.cos(26 * d.gecen) : 0;
+  c.save(); c.translate(sx, y - 4); c.rotate(surer ? egiklik : 0); c.scale(1 + e * .7, 1 - e);
+  c.globalCompositeOperation = 'multiply'; c.imageSmoothingQuality = 'high'; c.drawImage(u.resim, -u.w / 2, -u.h, u.w, u.h); c.restore();
+  // Rafın önünde o günkü fiyat ve tarih: çizginin ne olduğunu bu iki satır anlatıyor.
+  const d0 = destek(u, x), alt = Math.min(d0 + 92, 1700);
+  let g = Math.floor(sinirla((x - u.bas) / GUN_PX, 0, u.fiyatlar.length - 1));
+  while (g > 0 && seviye(u, u.fiyatlar[g]) > d0 + 1) g--;
+  yazi(c, tlDuz(u.fiyatlar[g]), sx, alt, '76px B7', RENK.yazi, 'center');
+  yazi(c, g === u.fiyatlar.length - 1 ? 'bugün' : u.gunler[g], sx, alt + 48, '38px S6', RENK.yazi, 'center');
+}
+
+function adCiz(c, satirlar, g, cikisT, ust = 76) {
+  // Giren yazı sağdan geliyor, çıkan sola gidiyor: raf da o yöne akıyor.
+  const a = cikis(g / .3) * (1 - yumusak(cikisT / .16)); if (g < 0 || a <= 0) return;
+  c.save(); c.globalAlpha = a; c.translate((1 - cikis(g / .3)) * 90 - yumusak(cikisT / .16) * 90, 0);
+  let y = UST + ust;
+  for (const [metin, font, boyut, renk, ara] of satirlar) { y += boyut * .74; yazi(c, metin, 60, y, `${boyut}px ${font}`, renk); y += ara; }
+  c.restore();
+}
+const sigdir = (metin, font, buyuk, kucuk, genislik) => { let b = buyuk; while (b > kucuk && en(metin, `${b}px ${font}`) > genislik) b--; return b; };
+for (const u of urunler) {
+  let satir = [u.ad], b = sigdir(u.ad, 'B7', 104, 66, 960);
+  if (en(u.ad, `${b}px B7`) > 960) { // iki satır: en dengeli bölünme
+    const k = u.ad.split(' '), yerler = k.slice(1).map((_, i) => [k.slice(0, i + 1).join(' '), k.slice(i + 1).join(' ')]);
+    satir = yerler.sort((p, q) => Math.max(...p.map((s) => en(s, '66px B7'))) - Math.max(...q.map((s) => en(s, '66px B7'))))[0];
+    b = Math.min(...satir.map((s) => sigdir(s, 'B7', 84, 40, 960)));
+  }
+  u.yazilar = [[u.marka, 'S6', 46, RENK.mor, 18], ...satir.map((s, i) => [s, 'B7', b, RENK.gece, i < satir.length - 1 ? 14 : 26]), [u.alt, 'S4', 42, RENK.gri, 0]];
+}
+
+const ACILIS = [[`${urunler.length} takviye`, 'B7', 108, RENK.mor, 20], ['gerçekten ucuzladı', 'B7', 108, RENK.gece, 0]];
+let kapak = false; // profil ızgarasındaki kapak: kapanış rafı + açılış sözü; ızgara üstten 240 px kestiği için her şey biraz aşağıda
+function sahneCiz(c, t) {
+  const kay = kapak ? 40 : 0, ust = UST + kay;
+  const cam = kamera(t), e = .05, ivme = (kamera(t + e) - 2 * kamera(t) + kamera(t - e)) / (e * e), egiklik = sinirla(-ivme / 26000, -1, 1) * .085;
+  let sars = 0; for (const u of urunler) { const d = darbe(u, t); if (d && d.gecen < .4) sars += 13 * d.g * Math.exp(-13 * d.gecen) * Math.sin(48 * d.gecen); }
+  c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'alphabetic';
+  c.save(); c.translate(0, sars + kay);
+  rafCiz(c, cam);
+  for (const u of urunler) urunCiz(c, u, cam, t, egiklik);
+  for (const u of urunler) if (u.C + W > cam) etiketCiz(c, u, cam, t);
+  sonRaf(c, cam, t);
+  c.restore();
+  c.fillStyle = RENK.gece; c.fillRect(0, SIFIR, W, H - SIFIR);
+  c.imageSmoothingQuality = 'high'; c.drawImage(logo, 60, SIFIR + 41, 40 * logo.width / logo.height, 40);
+  yazi(c, 'www.proteinavcisi.com.tr', W - 60, SIFIR + 72, '34px S6', '#fff', 'right');
+  // Başlık bandı: afişteki ışınlar, burada yavaşça dönüyor.
+  c.save(); c.beginPath(); c.rect(0, 0, W, ust); c.clip(); c.fillStyle = RENK.mor; c.fillRect(0, 0, W, ust); c.fillStyle = RENK.koyu; c.translate(W / 2, 300 + kay);
+  for (let i = 0; i < 24; i++) { const a = (i * 15 + t * 5) * Math.PI / 180; c.beginPath(); c.moveTo(0, 0); c.lineTo(1400 * Math.cos(a), 1400 * Math.sin(a)); c.lineTo(1400 * Math.cos(a + .1309), 1400 * Math.sin(a + .1309)); c.fill(); }
+  c.restore();
+  for (const p of BASLIK) { c.save(); c.translate(60, 248 + kay); c.scale(.87, .87); c.transform(p.donusum.a, p.donusum.b, p.donusum.c, p.donusum.d, p.donusum.e, p.donusum.f); c.fillStyle = p.renk; c.fill(p.yol); c.restore(); }
+  yazi(c, gun, 1020, 310 + kay, '88px B7', '#fff', 'right'); yazi(c, ay, 1020, 352 + kay, '34px S6', '#fff', 'right');
+  if (kapak) return adCiz(c, ACILIS, 1, 0, 46 + kay);
+  adCiz(c, ACILIS, t - VURUS / 2 + .06, t - GIRIS, 46);
+  for (const u of urunler) adCiz(c, u.yazilar, t - u.t - .17, t - u.t - SAHNE);
+  adCiz(c, [['Hepsi profildeki bağlantıda', 'B7', 98, RENK.gece, 30], ['Yeni liste her salı', 'S6', 50, RENK.gri, 0]], t - son.t - .17, 0);
+}
+
+// Kapanış: bütün ürünler iki katlı market rafında, fiyatları raf etiketinde.
+function sonRaf(c, cam, t) {
+  const sol = son.x - cam; if (sol > W) return;
+  const n = urunler.length, ustte = n > 3 ? n >> 1 : 0;
+  if (ustte) {
+    c.fillStyle = RENK.raf; c.fillRect(sol, UST_RAF, W + 60, 118); c.fillStyle = RENK.bolme; c.fillRect(sol, UST_RAF + 112, W + 60, 6);
+    c.fillStyle = RENK.mor; c.fillRect(sol, UST_RAF - 4.5, W + 60, 9);
+  }
+  urunler.forEach((u, i) => {
+    const katta = i < ustte ? ustte : n - ustte, sira = i < ustte ? i : i - ustte, hucre = Math.min(340, 960 / katta), y = i < ustte ? UST_RAF : ALT_RAF;
+    const x = sol + 524 + (sira - (katta - 1) / 2) * hucre, oran = u.resim.width / u.resim.height, h = Math.min(312, (hucre - 44) / oran), w = h * oran;
+    c.save(); c.globalCompositeOperation = 'multiply'; c.imageSmoothingQuality = 'high'; c.drawImage(u.resim, x - w / 2, y - 4 - h, w, h); c.restore();
+    const g = t - son.t - 1.5 * VURUS - i * VURUS / 4; if (g < 0) return;
+    const [l, k] = tl(u.yeni), F = '92px B7', E = '44px B7', lw = en(l, F), kw = Math.max(k ? en(',' + k, E) : 0, en('TL', '34px B7')) + 5, gen = lw + kw + 44, o = patla(g / .2);
+    c.save(); c.translate(x, y + 60); c.scale(o, o); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(-gen / 2 - 7, -58, gen + 14, 116, 16); c.fill();
+    c.fillStyle = RENK.sari; c.beginPath(); c.roundRect(-gen / 2, -51, gen, 102, 10); c.fill();
+    yazi(c, l, -gen / 2 + 22, 33, F, RENK.gece); if (k) yazi(c, ',' + k, -gen / 2 + 27 + lw, -4, E, RENK.gece); yazi(c, 'TL', -gen / 2 + 29 + lw, 33, '34px B7', RENK.gece);
+    c.restore();
+  });
+}
+
+// --- kareler: hızlı kaymada devinim bulanıklığı (aynı kare birkaç ara anın ortalaması) ----------
+const tuval = () => new OffscreenCanvas(W, H).getContext('2d', { alpha: false });
+const cikti = document.getElementById('t').getContext('2d', { alpha: false }), kat = Array.from({ length: 6 }, tuval);
+// 2^k ara anın ortalaması; ikişer ikişer alınıyor ki 8 bitlik yuvarlama birikmesin.
+function ortala(c, a, b, k) {
+  if (!k) return sahneCiz(c, (a + b) / 2);
+  const o = (a + b) / 2, d = kat[k - 1];
+  ortala(c, a, o, k - 1); ortala(d, o, b, k - 1);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = .5; c.drawImage(d.canvas, 0, 0); c.globalAlpha = 1;
+}
+async function kare(n) {
+  kapak = n < 0;
+  const t = kapak ? SURE - .2 : n / FPS, perde = .5 / FPS, hiz = Math.abs(kamera(t + perde) - kamera(t));
+  ortala(cikti, t, hiz > 2 ? t + perde : t, hiz > 2 ? Math.min(5, Math.ceil(Math.log2(hiz / 3 + 1))) : 0);
+  const blob = await new Promise((r) => cikti.canvas.toBlob(r, 'image/jpeg', 1));
+  await fetch(`/kare?n=${n}`, { method: 'POST', body: blob });
+}
+try {
+  const toplam = Math.round(SURE * FPS);
+  await fetch(`/olay?toplam=${toplam}&inis=${urunler.map((u) => u.inisler.map((d) => d.t.toFixed(3)).join('/')).join(',')}`, { method: 'POST' });
+  for (const n of kareler ?? Array.from({ length: toplam }, (_, i) => i)) await kare(n);
+  await fetch('/bitti', { method: 'POST' });
+} catch (hata) { await fetch('/bitti', { method: 'POST', body: String(hata.stack ?? hata) }); }
+</script></html>

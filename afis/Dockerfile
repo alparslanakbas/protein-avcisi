@@ -1,9 +1,9 @@
-# Haftalık Instagram afişi (docker-compose.yml, "afis" servisi). Sürekli çalışmıyor: cron açıyor, iş bitince kapanıyor.
+# Haftalık Instagram afişi ve videosu (docker-compose.yml, "afis" servisi). Sürekli çalışmıyor: cron açıyor, iş bitince kapanıyor.
 #
 # Tarayıcı Debian'ın kendi paketi. chromedp/headless-shell:160 de denendi: --screenshot'ta asılı kalıyor. Yalnızca kendi
 # ürettiğimiz sayfayı çiziyor, internete çıkmıyor; o yüzden sürümü izlenmiyor (scripts/surum-kontrolu.py).
 FROM debian:13-slim
-RUN apt-get update && apt-get install -y --no-install-recommends chromium-headless-shell python3 python3-pil ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends chromium-headless-shell ffmpeg python3 python3-pil ca-certificates && rm -rf /var/lib/apt/lists/*
 ENV HOME=/tmp PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /afis
 COPY --from=marka logo-2@3x.png ./

@@ -2,7 +2,7 @@
 
     python -m unittest        (afis/ klasöründen)
 """
-import contextlib, datetime as dt, io, json, os, re, sys, tempfile, threading, unittest
+import contextlib, datetime as dt, io, json, os, re, shutil, subprocess, sys, tempfile, threading, unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest import mock
@@ -51,6 +51,12 @@ class Sahte(BaseHTTPRequestHandler):
             return self.instagram(d, yol, govde)
         if yol.startswith("/api/deals"):
             return self.yanit({"items": [u for u in d.urunler if u["productId"] not in d.zamlanan]})
+        if yol.startswith("/api/haftanin-avi"):
+            return self.yanit({"gun": str(afis.bugun() - dt.timedelta(days=d.liste_yasi)), "urunler": [
+                {"urun": {**u, "isGoodTimeToBuy": u["productId"] not in d.zamlanan, "currentPrice": d.fiyat.get(u["productId"], u["currentPrice"]),
+                          "scrapedAt": dt.datetime.now(dt.timezone.utc).isoformat()},
+                 "ad": f"{u['brandName']} Deneme Ürünü", "gorsel": f"{KOK}/g/{u['productId']}.webp", "rafGunu": 60,
+                 "raf": [{"basla": 0, "fiyat": 1000.0}, {"basla": .95, "fiyat": u["currentPrice"]}]} for u in d.urunler[:5]]})
         if yol.startswith("/api/dev/ingest/"):
             d.okundu = dt.datetime.now(dt.timezone.utc) + dt.timedelta(seconds=5)
             return self.yanit({}, 202)
@@ -91,6 +97,9 @@ class Sahte(BaseHTTPRequestHandler):
             if d.cevapsiz:
                 return self.connection.close()
             return self.yanit({"id": f"medya{len(d.yayinlanan)}"})
+        if "/kap" in yol and d.hazirlanamayan:
+            d.hazirlanamayan -= 1
+            return self.yanit({"status_code": "ERROR", "status": "Error: Media upload has failed with error code 2207053"})
         if "/kap" in yol:
             return self.yanit({"status_code": "PUBLISHED" if yol.split("/kap")[1].split("?")[0] in "".join(d.yayinlanan) else "FINISHED"})
         if "/media?" in yol:
@@ -113,7 +122,7 @@ KOK = f"http://127.0.0.1:{SUNUCU.server_port}"
 os.environ.update(AFIS_API=KOK, AFIS_TELEGRAM=KOK, AFIS_GRAPH=KOK, AFIS_VERI=str(VERI), AFIS_YAYIN=str(YAYIN), TELEGRAM_BOT_TOKEN=BOT,
                   TELEGRAM_YONETICI_SOHBET="42", ADMIN_API_KEY="yonetim")
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import afis, bot  # noqa: E402  (ortam değişkenlerinden sonra)
+import afis, bot, video  # noqa: E402  (ortam değişkenlerinden sonra)
 
 
 def sahte_cizim(urunler, gun, hedef, gecici):
@@ -123,19 +132,19 @@ def sahte_cizim(urunler, gun, hedef, gecici):
     return [hedef / f"{ad}.png" for ad in adlar]
 
 
-class BotTesti(unittest.TestCase):
+class SahteDunya(unittest.TestCase):
     def setUp(self):
         for k in (VERI, YAYIN):
             bot.shutil.rmtree(k, ignore_errors=True)
             k.mkdir(parents=True)
         self.d = SUNUCU.dunya = mock.Mock(
-            istekler=[], basislar=[], yayinlanan=[], zamlanan=set(), sira=100, red=False, cevapsiz=False, telegram_yok=False, beklenen_anahtar=ANAHTAR,
+            istekler=[], basislar=[], yayinlanan=[], zamlanan=set(), fiyat={}, liste_yasi=3, hazirlanamayan=0, sira=100, red=False, cevapsiz=False, telegram_yok=False, beklenen_anahtar=ANAHTAR,
             okundu=dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), izin=({"data": [{"quota_usage": 0}]}, 200), hesaplar=[{"id": "17", "username": "deneme.hesap"}],
             urunler=[urun(1, "Alfa", "kreatin", 50), urun(2, "Beta", "vitamin", 40), urun(3, "Gama", "protein-tozu", 30), urun(4, "Delta", "amino-asitler", 20, "protein7.com"),
                      urun(5, "Epsilon", "pre-workout", 15), urun(6, "Zeta", "kilo-hacim", 14), urun(7, "Eta", "kreatin", 12), urun(8, "Teta", "protein-tozu", 11)])
         self.anahtar_yaz()
         self.cikti = io.StringIO()
-        for y in (mock.patch.object(bot.time, "sleep"), mock.patch.object(afis, "hepsini_ciz", sahte_cizim),
+        for y in (mock.patch.object(bot.time, "sleep"), mock.patch.object(afis, "hepsini_ciz", sahte_cizim), mock.patch.object(bot, "bos_yer", lambda: 20.0),
                   contextlib.redirect_stdout(self.cikti), contextlib.redirect_stderr(self.cikti)):
             y.__enter__()
             self.addCleanup(y.__exit__, None, None, None)
@@ -149,8 +158,8 @@ class BotTesti(unittest.TestCase):
     def anahtar_yaz(self):
         bot.yaz("instagram.json", {"anahtar": ANAHTAR, "hesap": "17", "ad": "deneme.hesap"})
 
-    def bas(self, veri, kim=42):
-        self.d.basislar.append({"update_id": 900 + len(self.d.basislar), "callback_query": {"id": "c", "from": {"id": kim}, "data": f"{veri}|{afis.bugun()}"}})
+    def bas(self, veri, kim=42, ek=""):
+        self.d.basislar.append({"update_id": 900 + len(self.d.basislar), "callback_query": {"id": "c", "from": {"id": kim}, "data": f"{veri}|{afis.bugun()}{ek}"}})
 
     def mesajlar(self):
         return [i[2]["text"] for i in self.d.istekler if i[1].endswith(("/sendMessage", "/editMessageText"))]
@@ -161,6 +170,8 @@ class BotTesti(unittest.TestCase):
     def durum(self):
         return bot.oku("durum.json")
 
+
+class BotTesti(SahteDunya):
     def siteyi_dogrula(self, beklenen):
         """Sayfanın listesi son çizimden ve bütün görseller herkese açık dizinde."""
         h = json.loads(bot.HAFTA.read_text(encoding="utf-8"))
@@ -364,6 +375,137 @@ class BotTesti(unittest.TestCase):
             self.assertEqual(0o600, (VERI / "instagram.json").stat().st_mode & 0o777)
 
 
+class VideoTesti(SahteDunya):
+    """Cuma akışı. Çizim sahte; gerçeği CizimTesti'nde."""
+
+    def setUp(self):
+        super().setUp()
+        self.cizilen = []
+        y = mock.patch.object(video, "uret", self.sahte_uret)
+        y.start()
+        self.addCleanup(y.stop)
+
+    def sahte_uret(self, urunler, gun, hedef):
+        self.cizilen.append([(u["id"], u["yeni"]) for u in urunler])
+        for ad in ("video.mp4", "video-kapak.jpg"):
+            (hedef / ad).write_bytes(b"x")
+
+    def durum(self):
+        return bot.oku("video.json")
+
+    def gonderilen(self):
+        return [i[2]["video"] for i in self.d.istekler if i[1].endswith("/sendVideo")]
+
+    def test_hazirlar_paylasir_ikinci_kez_paylasmaz(self):
+        bot.video_hazirla(0)
+        self.assertEqual([[(1, 500.0), (2, 600.0), (3, 700.0), (4, 800.0), (5, 850.0)]], self.cizilen)
+        self.assertRegex(self.gonderilen()[0], r"^https://api\.proteinavcisi\.com\.tr/api/gorsel/afis/\d{4}-\d\d-\d\d-[0-9a-f]{8}/video\.mp4$")
+        self.assertIn("Alfa Deneme Ürünü 500 g: 500 TL (%50)", self.mesajlar()[-2])
+        self.assertIn("20.00'de", self.mesajlar()[-1])
+        self.assertEqual([], self.kaplar())
+
+        bot.video_paylas()
+        self.assertEqual(1, len(self.cizilen))  # fiyat aynı: önizlenen video paylaşılıyor
+        self.assertEqual([{"media_type": "REELS", "video_url": self.gonderilen()[0], "cover_url": self.gonderilen()[0].replace("video.mp4", "video-kapak.jpg"),
+                           "caption": self.mesajlar()[-3], "share_to_feed": True}], self.kaplar())
+        self.assertEqual("Video Instagram'da paylaşıldı: https://www.instagram.com/p/deneme/", self.mesajlar()[-1])
+        self.assertEqual(["Alfa", "Beta", "Epsilon", "Gama"], sorted(i[1].rsplit("/", 1)[1] for i in self.d.istekler if "/ingest/" in i[1]))
+
+        bot.video_paylas()
+        with self.assertRaises(SystemExit):
+            bot.video_hazirla(0)
+        self.assertEqual((1, "paylasildi"), (len(self.d.yayinlanan), self.durum()["asama"]))
+        self.assertEqual({}, bot.oku("durum.json"))  # salının kaydına dokunmuyor
+
+    def test_gec_dugmesi_yalniz_videonunkiyle_calisir(self):
+        bot.video_hazirla(0)
+        self.bas("gec")  # aynı günün afiş düğmesi
+        bot.dinle(self.durum(), 0)
+        self.assertEqual("hazir", self.durum()["asama"])
+        self.bas("gec", ek="-video")
+        bot.video_paylas()
+        self.assertEqual(("gecildi", []), (self.durum()["asama"], self.kaplar()))
+        self.assertIn("paylaşmayacağım", self.mesajlar()[-1])
+        self.bas("geri", ek="-video")
+        bot.video_paylas()
+        self.assertEqual("paylasildi", self.durum()["asama"])
+
+    def test_fiyat_degisirse_yeniden_cizer(self):
+        bot.video_hazirla(0)
+        self.d.zamlanan, self.d.fiyat = {2}, {3: 650.0}
+        bot.video_paylas()
+        self.assertEqual([(1, 500.0), (3, 650.0), (4, 800.0), (5, 850.0)], self.cizilen[-1])
+        self.assertNotEqual(self.gonderilen()[0], self.kaplar()[0]["video_url"])
+        self.assertIn("650 TL (%", self.kaplar()[0]["caption"])
+        self.assertNotIn("Beta", self.kaplar()[0]["caption"])
+        self.assertIn("Çıkardığım ürün: Deneme Ürünü.", self.mesajlar()[-1])
+
+    def test_urun_kalmayinca_video_yok(self):
+        bot.video_hazirla(0)
+        self.d.zamlanan = {1, 2, 3}
+        bot.video_paylas()
+        self.assertEqual(("iptal", []), (self.durum()["asama"], self.kaplar()))
+        self.assertIn("Videoyu paylaşmadım", self.mesajlar()[-1])
+        bot.video_hazirla(0)
+        self.assertIn("Bu hafta video yok: salı günkü ürünlerin çoğunun", self.mesajlar()[-1])
+        bot.video_paylas()
+        self.assertEqual((1, []), (len(self.cizilen), self.kaplar()))
+
+    def test_gecen_haftanin_listesinden_video_cikmaz(self):
+        self.d.liste_yasi = 10
+        bot.video_hazirla(0)
+        bot.video_paylas()
+        self.assertEqual(([], []), (self.cizilen, self.kaplar()))
+        self.assertIn("salı günü yeni afiş çıkmadı", self.mesajlar()[-1])
+
+    def test_yer_azsa_soyler_yetmezse_cizmez(self):
+        with mock.patch.object(bot, "bos_yer", lambda: 5.24):
+            bot.video_hazirla(0)
+        self.assertEqual("Sunucuda 5,2 GB boş yer kaldı, temizlik gerekiyor.", self.mesajlar()[0])
+        self.assertEqual(1, len(self.cizilen))
+        with mock.patch.object(bot, "bos_yer", lambda: 2.9), mock.patch.object(sys, "argv", ["bot.py", "video", "0"]), self.assertRaises(SystemExit):
+            bot.main()
+        self.assertEqual("Bu haftanın videosunda sorun çıktı (video): sunucuda 2,9 GB boş yer var, önce temizlik gerekiyor.", self.mesajlar()[-1])
+        bot.video_paylas()
+        self.assertEqual((1, []), (len(self.cizilen), self.kaplar()))
+
+    def test_instagram_isleyemezse_yeni_kapla_dener(self):
+        bot.video_hazirla(0)
+        self.d.hazirlanamayan = 2
+        bot.video_paylas()
+        self.assertEqual((3, 1), (len(self.kaplar()), len(self.d.yayinlanan)))
+
+    def test_instagram_hic_isleyemezse_haber_verir(self):
+        bot.video_hazirla(0)
+        self.d.hazirlanamayan = 9
+        with mock.patch.object(sys, "argv", ["bot.py", "video-paylas"]), self.assertRaises(SystemExit):
+            bot.main()
+        self.assertEqual((3, 0), (len(self.kaplar()), len(self.d.yayinlanan)))
+        self.assertIn("Bu haftanın videosunda sorun çıktı (video-paylas): Instagram dosyayı hazırlayamadı: Error: Media upload has failed", self.mesajlar()[-1])
+
+    def test_onizlemeden_sonra_durursa_aksam_paylasmaz(self):
+        with mock.patch.object(bot, "dinle", side_effect=KeyError("x")), mock.patch.object(sys, "argv", ["bot.py", "video", "0"]), self.assertRaises(SystemExit):
+            bot.main()
+        self.assertEqual("Bu haftanın videosunda sorun çıktı (video): KeyError.", self.mesajlar()[-1])
+        bot.video_paylas()
+        self.assertEqual([], self.kaplar())
+
+    def test_anahtar_yokken_elle(self):
+        (VERI / "instagram.json").unlink()
+        bot.video_hazirla(0)
+        self.assertIn("kendim paylaşamıyorum", self.mesajlar()[-1])
+        self.anahtar_yaz()  # önizlemeden sonra eklenen anahtar o gün paylaştırmıyor: elle paylaşılmış olabilir
+        bot.video_paylas()
+        self.assertEqual(("elle", []), (self.durum()["asama"], self.kaplar()))
+
+    def test_yalniz_hala_ucuz_urunler(self):
+        self.d.urunler[0]["inStock"], self.d.urunler[1]["isStale"] = False, True
+        _, ucuz, cikan = video.haftanin_urunleri()
+        self.assertEqual(([3, 4, 5], ["Alfa Deneme Ürünü", "Beta Deneme Ürünü"]), ([u["id"] for u in ucuz], cikan))
+        u = ucuz[0]
+        self.assertEqual((60, 1000.0, 700.0, afis.gun_ay(afis.bugun())), (len(u["fiyatlar"]), u["fiyatlar"][56], u["fiyatlar"][57], u["gunler"][-1]))
+
+
 class SecimTesti(unittest.TestCase):
     def sec(self, urunler, gecmis=None):
         with mock.patch.object(afis, "cek", return_value=resim()):
@@ -433,6 +575,32 @@ class CizimTesti(unittest.TestCase):
             im = Image.open(hedef).convert("RGB")
         self.assertEqual((1080, 1350), im.size)
         self.assertEqual((14, 17, 34), im.getpixel((540, 1340)))  # alt bant: CSS uygulanmış
+
+    def test_ses_video_kadar_suruyor(self):
+        for n in (3, 4, 5):
+            ses, yer, kare = (video.KLASOR / f"ses-{n}.aac").read_bytes(), 0, 0
+            while yer < len(ses):  # her AAC karesi 1024 örnek, boyu başlığında
+                yer, kare = yer + ((ses[yer + 3] & 3) << 11 | ses[yer + 4] << 3 | ses[yer + 5] >> 5), kare + 1
+            self.assertAlmostEqual(video.kare_sayisi(n) / video.FPS, kare * 1024 / 48000, delta=.03)
+
+    @unittest.skipIf(afis.WINDOWS and not shutil.which(video.FFMPEG), "bu bilgisayarda ffmpeg AFIS_FFMPEG ile veriliyor")
+    def test_video_ciziliyor(self):
+        """Birkaç kare: tarayıcı, sayfa ve ffmpeg birlikte; dosya Instagram'ın istediği kapta."""
+        SUNUCU.dunya = mock.Mock(istekler=[], zamlanan=set(), fiyat={}, liste_yasi=0, urunler=[urun(k, f"Marka {k}", "kreatin", 10 + k) for k in (1, 2, 3)])
+        _, ucuz, _ = video.haftanin_urunleri()
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as g:
+            video.uret(ucuz, dt.date(2027, 1, 1), Path(g), [0, 60, 61, 379, -1])
+            dosya = Path(g, "video.mp4").read_bytes()
+            with Image.open(Path(g, "video-kapak.jpg")) as im:
+                self.assertEqual(((1080, 1920), "JPEG"), (im.size, im.format))
+            kare = subprocess.run([video.FFMPEG, "-v", "error", "-i", Path(g, "video.mp4"), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+        self.assertEqual(4, len(kare) // (1080 * 1920 * 3))
+        im = Image.frombytes("RGB", (1080, 1920), kare[:1080 * 1920 * 3])
+        for nokta, renk in (((540, 1890), (14, 17, 34)), ((1040, 1000), (255, 255, 255))):  # alt bant, zemin
+            self.assertTrue(all(abs(a - b) < 6 for a, b in zip(im.getpixel(nokta), renk)), (nokta, im.getpixel(nokta)))
+        self.assertLess(dosya.index(b"moov"), dosya.index(b"mdat"))
+        self.assertNotIn(b"elst", dosya)
+        self.assertIn(b"mp4a", dosya)
 
 
 if __name__ == "__main__":

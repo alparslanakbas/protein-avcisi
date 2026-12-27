@@ -202,8 +202,8 @@ services:
     depends_on:
       - backend
 
-  # Haftalık Instagram afişi (afis/bot.py). Sürekli çalışan bir servis DEĞİL: profili yüzünden "up" ve
-  # "build" onu atlıyor. Sunucudaki cron salı günleri açıyor (scripts/afis.sh), iş bitince konteyner
+  # Haftalık Instagram afişi ve videosu (afis/bot.py). Sürekli çalışan bir servis DEĞİL: profili yüzünden "up"
+  # ve "build" onu atlıyor. Sunucudaki cron salı ve cuma günleri açıyor (scripts/afis.sh), iş bitince konteyner
   # siliniyor; imajını scripts/deploy.sh yalnız dosyaları değişince derliyor.
   afis:
     profiles: ["afis"]
@@ -217,6 +217,9 @@ services:
     # Tarayıcının geride bıraktığı alt süreçleri toplayan küçük bir init.
     init: true
     cgroup_parent: proteinavcisi.slice
+    # Cuma videosu birkaç dakika aralıksız işlemci istiyor: en çok bir çekirdek alıyor, site isterse o da siteye kalıyor.
+    cpus: 1.0
+    cpu_shares: 256
     mem_limit: 1g
     security_opt:
       - no-new-privileges:true
