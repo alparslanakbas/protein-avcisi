@@ -6,7 +6,7 @@
 
 Instagram anahtarı yoksa bot yalnız Telegram'a yollar, paylaşım elle yapılır.
 """
-import datetime as dt, getpass, http.client, json, os, re, secrets, shutil, sys, tempfile, time, traceback
+import datetime as dt, getpass, http.client, json, os, re, secrets, shutil, signal, sys, tempfile, time, traceback
 import urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -176,9 +176,21 @@ def eskileri_sil(gun):
             shutil.rmtree(k)
 
 
+def adaylari_oku():
+    """Arka uç o sırada bir yayınla yeniden açılıyor olabilir: hafta boş geçmesin, birkaç dakika sonra yeniden deneniyor."""
+    for bekle in (60, 240, 0):
+        try:
+            return afis.isaretliler()
+        except (OSError, ValueError) as e:
+            if not bekle:
+                raise
+            print("ürünler okunamadı, yeniden denenecek:", type(e).__name__)
+            time.sleep(bekle)
+
+
 def sec_ve_gonder(durum):
     gun = dt.date.fromisoformat(durum["gun"])
-    adaylar = afis.isaretliler()
+    adaylar = adaylari_oku()
     urunler = afis.sec(adaylar, ADET, oku("gecmis.json"), gun, durum["denenen"])
     print(len(adaylar), "adaydan", len(urunler), "ürün seçildi")
     if len(urunler) < 3:
@@ -199,7 +211,7 @@ def sec_ve_gonder(durum):
 def hazirla(dakika=None):
     gun = afis.bugun()
     if (eski := oku("durum.json")).get("gun") == str(gun) and eski["asama"].startswith("paylas"):
-        raise BotHatasi("bugünün afişi zaten paylaşıldı")
+        sys.exit("Bugünün afişi zaten paylaşıldı.")
     eskileri_sil(gun)
     kayit, uyari = anahtari_tazele()
     bekleyen = telegram("getUpdates", offset=-1)  # önceki haftadan kalan basışlar atlansın
@@ -328,7 +340,7 @@ def paylas():
         return
 
     fiyatlari_tazele(durum["urunler"])
-    isaretli = {d["productId"]: d for d in afis.isaretliler()}
+    isaretli = {d["productId"]: d for d in adaylari_oku()}
     cikan = [u["ad"] for u in durum["urunler"] if u["id"] not in isaretli]
     urunler = afis.tek_sayi([isaretli[u["id"]] for u in durum["urunler"] if u["id"] in isaretli])
     if len(urunler) < 3:
@@ -364,6 +376,8 @@ def paylas():
 
 def anahtar():
     """Yöneticinin kendi terminalinde çalışır; anahtar ekrana ve kayda yazılmıyor."""
+    if hasattr(signal, "alarm"):
+        signal.alarm(900)  # pencere yarıda kapatılırsa konteyner sonsuza dek beklemesin
     kayit = {"anahtar": getpass.getpass("Instagram anahtarını yapıştırıp Enter'a bas (yazarken görünmez): ").strip()}
     try:
         ben = instagram(kayit, "GET", "me", fields="user_id,username,account_type")
@@ -391,6 +405,8 @@ def main():
         hazirla(int(ek[0]) if ek else None) if komut == "hazirla" else paylas() if komut == "paylas" else anahtar()
     except Exception as e:
         traceback.print_exc()
+        if komut == "hazirla":  # aşağıdaki söz tutulsun: öğlen eski ürünlerle paylaşmaya kalkmasın
+            yaz("durum.json", {"sira": 0, **oku("durum.json"), "gun": str(afis.bugun()), "asama": "hata"})
         ozet = str(e) if isinstance(e, (BotHatasi, afis.AfisHatasi)) else type(e).__name__
         yolla(f"Afiş botu durdu ({komut}): {ozet}. Bu hafta kendiliğinden paylaşım yok.")
         sys.exit(1)

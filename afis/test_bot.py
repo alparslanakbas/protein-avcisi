@@ -184,8 +184,9 @@ class BotTesti(unittest.TestCase):
 
         bot.paylas()
         self.assertEqual(2, len(self.d.yayinlanan))
-        with self.assertRaises(bot.BotHatasi):
+        with self.assertRaises(SystemExit):
             bot.hazirla(0)
+        self.assertEqual("paylasildi", self.durum()["asama"])
 
     def test_gec_dugmesi_ve_geri_alma(self):
         bot.hazirla(0)
@@ -213,6 +214,28 @@ class BotTesti(unittest.TestCase):
         self.assertTrue(ikinci and not ilk & ikinci, (ilk, ikinci))
         bot.paylas()
         self.assertEqual(ikinci, {int(i) for i in bot.oku("gecmis.json")})
+
+    def test_yeniden_cizim_bozulursa_begenilmeyen_afis_paylasilmaz(self):
+        gercek, sayac = bot.ciz_ve_yayina_koy, []
+
+        def ikincide_boz(*a):
+            sayac.append(1)
+            if len(sayac) > 1:
+                raise afis.AfisHatasi("çizilemedi")
+            self.bas("yeniden")
+            return gercek(*a)
+
+        with mock.patch.object(sys, "argv", ["bot.py", "hazirla", "0"]), mock.patch.object(bot, "ciz_ve_yayina_koy", ikincide_boz), self.assertRaises(SystemExit):
+            bot.main()
+        self.assertEqual("Afiş botu durdu (hazirla): çizilemedi. Bu hafta kendiliğinden paylaşım yok.", self.mesajlar()[-1])
+        bot.paylas()
+        self.assertEqual([], self.kaplar())
+
+    def test_arka_uc_yeniden_acilirken_bekler(self):
+        gercek, sayac = afis.isaretliler, []
+        with mock.patch.object(afis, "isaretliler", side_effect=lambda: sayac.append(1) or (gercek() if len(sayac) > 2 else (_ for _ in ()).throw(ConnectionRefusedError()))):
+            bot.hazirla(0)
+        self.assertEqual("hazir", self.durum()["asama"])
 
     def test_zamlanan_urun_cikar(self):
         bot.hazirla(0)
