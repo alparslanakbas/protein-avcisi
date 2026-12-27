@@ -9,6 +9,7 @@ import { CategoryPriceStats } from './category-price-stats.model';
 import { Deal } from './deal.model';
 import { HomepageStats } from './homepage-stats.model';
 import { FiyatEndeksi } from './fiyat-endeksi';
+import { HaftaninAvi } from './haftanin-avi';
 import { KampanyaOzeti, KampanyaSayilari } from './kampanya';
 import { FilterOptions, PagedResult } from './paged-result.model';
 import { PricePerGramItem } from './price-per-gram.model';
@@ -78,6 +79,11 @@ export class DealsService {
   // Aylık fiyat endeksi (backend FiyatEndeksiServisi).
   getFiyatEndeksi(): Observable<FiyatEndeksi> {
     return this.http.get<FiyatEndeksi>(`${API_BASE_URL}/api/fiyat-endeksi`);
+  }
+
+  // Haftalık Instagram afişinin ürünleri (backend HaftaninAviServisi); liste henüz yoksa 404.
+  getHaftaninAvi(): Observable<HaftaninAvi> {
+    return this.http.get<HaftaninAvi>(`${API_BASE_URL}/api/haftanin-avi`);
   }
 
   getStoreDeals(query: DealsQuery): Observable<PagedResult<Deal>> {

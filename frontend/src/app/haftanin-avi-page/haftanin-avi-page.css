@@ -1,0 +1,67 @@
+:host { display: block; }
+
+/* Afişin kendi renkleri: iki temada da aynı, sayfa afişin devamı gibi açılsın. Işınlar yalnız başlığın arkasında. */
+.av-zemin {
+  --mor: #6556e8;
+  --raf: #e4dfff;
+  --tavan: 30%;
+  background:
+    linear-gradient(to bottom, transparent, var(--mor) 420px),
+    repeating-conic-gradient(from 0deg at 50% 60px, var(--mor) 0 7.5deg, #5446d1 7.5deg 15deg);
+}
+
+/* Ürün, son 60 günün fiyat çizgisinin üstünde duruyor. Çizgi sol sütunda bitiyor, son fiyat etiketin altında sürüyor. */
+.sahne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  height: 250px;
+  overflow: hidden;
+  background: #fff;
+  color: #0e1122;
+}
+.gecmis { position: relative; }
+.gecmis svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.alan { fill: var(--raf); }
+.cizgi { fill: none; stroke: var(--mor); stroke-width: 3px; vector-effect: non-scaling-stroke; }
+.gecmis img {
+  position: absolute;
+  inset: 14px 0 var(--tavan) 14px;
+  width: calc(100% - 14px);
+  height: calc(100% - var(--tavan) - 14px);
+  object-fit: contain;
+  object-position: 50% 100%;
+  mix-blend-mode: multiply;
+}
+.gecmis img.soluk { opacity: 0.45; }
+.sure { position: absolute; bottom: 10px; left: 14px; font-size: 12px; font-weight: 600; color: #3d3496; white-space: nowrap; }
+
+.son { position: relative; display: flex; align-items: flex-end; padding: 0 12px 12px 8px; }
+.son::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 -1px; /* iki sütunun arasında ince bir çizgi kalmasın */
+  box-sizing: border-box;
+  height: calc(var(--son) * 1% + 1.5px);
+  border-top: 3px solid var(--mor);
+  background: var(--raf);
+}
+.etiket { position: relative; display: block; padding: 9px 12px 10px; border-radius: 9px; background: #ffe21a; box-shadow: 0 0 0 4px #fff; }
+.etiket s { display: block; margin-bottom: 5px; font-size: 13px; font-weight: 600; line-height: 1; }
+.etiket strong { display: block; font-size: 38px; font-weight: 800; line-height: 0.85; letter-spacing: -0.045em; white-space: nowrap; }
+.etiket small { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.etiket.gecersiz { background: #f1f1f6; }
+
+@media (min-width: 1024px) {
+  .etiket strong { font-size: 32px; }
+  .etiket small { font-size: 15px; }
+  .buyuk .sahne { flex: 3; height: 360px; }
+  .buyuk .bilgi { flex: 2; padding: 32px; }
+  .buyuk .bilgi h2 { font-size: 26px; letter-spacing: -0.02em; }
+  .buyuk .gecmis img { inset: 24px 0 var(--tavan) 24px; width: calc(100% - 24px); height: calc(100% - var(--tavan) - 24px); }
+  .buyuk .sure { bottom: 16px; left: 24px; font-size: 14px; }
+  .buyuk .son { padding: 0 24px 24px 12px; }
+  .buyuk .etiket { padding: 16px 22px 18px; border-radius: 12px; box-shadow: 0 0 0 6px #fff; }
+  .buyuk .etiket s { margin-bottom: 9px; font-size: 20px; }
+  .buyuk .etiket strong { font-size: 76px; }
+  .buyuk .etiket small { font-size: 30px; }
+}

@@ -2,6 +2,7 @@ import { Routes, UrlSegment } from '@angular/router';
 
 import { DealsList } from './deals-list/deals-list';
 import { BODY_CALCULATORS } from './core/body-calculators';
+import { instagramdanGeleniAvaGotur } from './core/instagram-yonlendirme';
 
 // Ana sayfa (DealsList) BİLİNÇLİ OLARAK eager (statik import) kaldı — hem SSR'ın
 // ilk isteği hem de en sık ziyaret edilen route bu, lazy yapmak ilk yükte bir
@@ -11,7 +12,7 @@ import { BODY_CALCULATORS } from './core/body-calculators';
 // (bkz. app.config.ts) ana sayfa yüklendikten hemen sonra arka planda zaten
 // indiriliyor olacaklar — kullanıcı tıkladığında ekstra bir gecikme olmuyor.
 export const routes: Routes = [
-  { path: '', component: DealsList },
+  { path: '', component: DealsList, canActivate: [instagramdanGeleniAvaGotur] },
   { path: 'urun/:id', component: DealsList },
   { path: 'urun/:id/:slug', component: DealsList },
   {
@@ -53,6 +54,11 @@ export const routes: Routes = [
     // Sezon sayfası (11.11 ve Efsane Cuma); adres yılsız ve kalıcı.
     path: 'efsane-kasim',
     loadComponent: () => import('./efsane-kasim-page/efsane-kasim-page').then((m) => m.EfsaneKasimPage),
+  },
+  {
+    // Haftalık Instagram afişinin canlı hâli; Instagram profilindeki bağlantı buraya geliyor.
+    path: 'haftanin-avi',
+    loadComponent: () => import('./haftanin-avi-page/haftanin-avi-page').then((m) => m.HaftaninAviPage),
   },
   {
     path: 'fiyat-endeksi',

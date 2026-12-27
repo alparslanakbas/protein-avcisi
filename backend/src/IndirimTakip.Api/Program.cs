@@ -338,6 +338,7 @@ app.MapHealthEndpoints();
 app.MapDealsEndpoints(PublicDataCachePolicy);
 app.MapKampanyaEndpoints(PublicDataCachePolicy);
 app.MapFiyatEndeksiEndpoints(PublicDataCachePolicy, adminApiKey);
+app.MapHaftaninAviEndpoints();
 app.MapCouponEndpoints(PublicDataCachePolicy);
 app.MapArticleEndpoints(PublicDataCachePolicy);
 app.MapPriceHistoryEndpoints(PublicDataCachePolicy);

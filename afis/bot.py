@@ -6,7 +6,7 @@
 
 Instagram anahtarı yoksa bot yalnız Telegram'a yollar, paylaşım elle yapılır.
 """
-import datetime as dt, getpass, http.client, json, os, re, secrets, shutil, signal, sys, tempfile, time, traceback
+import base64, datetime as dt, getpass, http.client, io, json, os, re, secrets, shutil, signal, sys, tempfile, time, traceback
 import urllib.error, urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -18,13 +18,13 @@ import afis
 VERI = Path(os.environ.get("AFIS_VERI", "/veri"))
 YAYIN = Path(os.environ.get("AFIS_YAYIN", "/gorsel"))  # ürün görsellerinin afis/ alt dizini; arka uç herkese açık sunuyor
 YAYIN_ADRESI = afis.GENEL_API + "/api/gorsel/afis"
+HAFTA = YAYIN / ".hafta.json"  # sitedeki /haftanin-avi sayfasının listesi (arka uç: HaftaninAviServisi)
 TELEGRAM = os.environ.get("AFIS_TELEGRAM", "https://api.telegram.org")
 GRAPH = os.environ.get("AFIS_GRAPH", "https://graph.instagram.com")
 SURUM = "v27.0"
 SOHBET = os.environ.get("TELEGRAM_YONETICI_SOHBET", "")
 YONETIM = {"X-Admin-Key": os.environ.get("ADMIN_API_KEY", "")}
 PAYLASIM = dt.time(9, 0)  # UTC; cron'daki "paylas" saati
-HIKAYE_ADRESI = f"https://{afis.SITE}/?utm_source=instagram&utm_medium=hikaye"
 ADET = 5
 
 
@@ -94,7 +94,7 @@ def kontrol_mesaji(durum):
     yeniden = ("Başka ürünlerle çiz", f"yeniden|{gun}")
     if not durum["otomatik"]:
         return ("Bu haftanın afişi. Instagram anahtarı eklenmediği için kendim paylaşamıyorum; görselleri kaydedip üstteki metinle "
-                f"paylaşabilirsin.\n\nHikâyeye bağlantı çıkartması: {HIKAYE_ADRESI}{durum['uyari']}"), [yeniden]
+                f"paylaşabilirsin. Profildeki bağlantının açtığı sayfada artık bu ürünler var.{durum['uyari']}"), [yeniden]
     return ("Bu haftanın afişi. Saat 12.00'de fiyatları yeniden okuyup Instagram'da paylaşacağım; o saate kadar fiyatı yükselen "
             f"ürün olursa çıkarırım.{durum['uyari']}"), [("Bu hafta geç", f"gec|{gun}"), yeniden]
 
@@ -167,12 +167,29 @@ def ciz_ve_yayina_koy(urunler, gun):
         (YAYIN / klasor).mkdir()
         for p in pngler:
             Image.open(p).convert("RGB").save(YAYIN / klasor / f"{p.stem}.jpg", "JPEG", quality=92, subsampling=0, optimize=True)
+    for d in urunler:
+        im = Image.open(io.BytesIO(base64.b64decode(d["gorsel"].partition(",")[2])))
+        im.thumbnail((640, 640), Image.LANCZOS)
+        im.save(YAYIN / klasor / f"{d['productId']}.webp", "WEBP", quality=86, method=6)
     return [f"{YAYIN_ADRESI}/{klasor}/{p.stem}.jpg" for p in pngler]
 
 
+def siteye_koy(durum):
+    """Sayfa, gönderi çıkarken bu haftanın ürünlerine geçiyor. Fiyatı arka uç kendisi okuyor; buradaki, afişte yazan fiyat.
+    Ürün görseli de veriliyor: sitedeki kopyaların kenarı boş, ürün çizginin üstünde durmuyor."""
+    klasor = durum["afis"].rsplit("/", 1)[0]
+    veri = {"gun": durum["gun"], "afis": durum["afis"],
+            "urunler": [{"id": u["id"], "ad": u["ad"], "fiyat": u["fiyat"], "gorsel": f"{klasor}/{u['id']}.webp"} for u in durum["urunler"]]}
+    gecici = HAFTA.with_suffix(".yeni")
+    gecici.write_text(json.dumps(veri, ensure_ascii=False), encoding="utf-8")
+    gecici.replace(HAFTA)
+
+
 def eskileri_sil(gun):
+    kullanilan = HAFTA.read_text(encoding="utf-8") if HAFTA.exists() else ""  # haftalarca afiş çıkmazsa sayfa eskisini gösteriyor
     for k in YAYIN.iterdir():
-        if re.fullmatch(r"\d{4}-\d\d-\d\d-[0-9a-f]{8}", k.name) and (gun - dt.date.fromisoformat(k.name[:10])).days > 30:
+        if (re.fullmatch(r"\d{4}-\d\d-\d\d-[0-9a-f]{8}", k.name) and (gun - dt.date.fromisoformat(k.name[:10])).days > 30
+                and k.name not in kullanilan):
             shutil.rmtree(k)
 
 
@@ -197,12 +214,15 @@ def sec_ve_gonder(durum):
         return False
     adresler = ciz_ve_yayina_koy(urunler, gun)
     metin = afis.aciklama(urunler, gun)
-    telegram("sendMediaGroup", sure=120, chat_id=SOHBET, media=[{"type": "photo", "media": a} for a in adresler])
+    elle = not durum["otomatik"]  # hikâyeyi yalnız bot paylaşıyor; elle paylaşana fazladan iş çıkarmasın
+    telegram("sendMediaGroup", sure=120, chat_id=SOHBET, media=[{"type": "photo", "media": a} for a in (adresler[:-1] if elle else adresler)])
     yolla(metin)
     durum["denenen"] += [d["productId"] for d in urunler]
     durum["urunler"] = [{"id": d["productId"], "ad": f"{d['brandName']} {d['ad']}", "marka": d["brandName"], "tur": d["category"],
                          "fiyat": d["currentPrice"], "bayi": bool(d["seller"])} for d in urunler]
-    durum["asama"] = "hazir"
+    durum.update(asama="hazir", afis=adresler[0])
+    if elle:
+        siteye_koy(durum)
     durum["kontrol"] = yolla(*kontrol_mesaji(durum))
     yaz("durum.json", durum)
     return True
@@ -351,8 +371,9 @@ def paylas():
     adresler = ciz_ve_yayina_koy(urunler, afis.bugun())
     secilen = {d["productId"] for d in urunler}
     durum["urunler"] = [{**u, "fiyat": isaretli[u["id"]]["currentPrice"]} for u in durum["urunler"] if u["id"] in secilen]
-    durum["asama"] = "paylasiliyor"
+    durum.update(asama="paylasiliyor", afis=adresler[0])
     yaz("durum.json", durum)
+    siteye_koy(durum)
 
     *gonderi, hikaye = adresler
     alt = [f"Haftanın Avı afişi: {len(urunler)} ürün ve bugünkü fiyatları."] + [afis.satir(d) for d in urunler]

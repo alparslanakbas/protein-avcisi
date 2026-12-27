@@ -486,6 +486,7 @@ public static class DependencyInjection
         services.AddScoped<CatalogStatsQueryService>();
         services.AddScoped<ValuePicksQueryService>();
         services.AddScoped<PriceHistoryQueryService>();
+        services.AddScoped<HaftaninAviServisi>();
         services.AddScoped<CouponService>();
         services.AddScoped<IndirimTakip.Infrastructure.Catalog.ManualProductDataService>();
         services.AddScoped<ArticleService>();

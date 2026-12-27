@@ -30,7 +30,7 @@ export const PROTEIN_REFERENCE_GRAMS = 30;
 // maliyeti gösterip ürün sayfasında (frontend) göstermiyor. Daha önce
 // burada yalnızca "Gr" tanınıyordu, kilogramla satılan paketlerin tamamı
 // sessizce hesap dışında kalıyordu.
-function parsePackageGrams(size: string | null): number | null {
+export function parsePackageGrams(size: string | null): number | null {
   if (!size) return null;
   const match = /^(\d+(?:[.,]\d+)?)\s*(gr|kg)$/i.exec(size.trim());
   if (!match) return null;

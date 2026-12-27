@@ -160,6 +160,17 @@ class BotTesti(unittest.TestCase):
     def durum(self):
         return bot.oku("durum.json")
 
+    def siteyi_dogrula(self, beklenen):
+        """Sayfanın listesi son çizimden ve bütün görseller herkese açık dizinde."""
+        h = json.loads(bot.HAFTA.read_text(encoding="utf-8"))
+        self.assertEqual((str(afis.bugun()), beklenen), (h["gun"], [u["id"] for u in h["urunler"]]))
+        for adres in [h["afis"]] + [u["gorsel"] for u in h["urunler"]]:
+            yol = YAYIN / adres.removeprefix(bot.YAYIN_ADRESI + "/")
+            self.assertTrue(yol.exists(), adres)
+        with Image.open(yol) as im:
+            self.assertEqual((180, 320), im.size)  # 300x400'lük görselin kenar boşluğu kırpılmış
+        return h
+
     def test_hazirlar_paylasir_ikinci_kez_paylasmaz(self):
         bot.hazirla(0)
         album = next(i[2]["media"] for i in self.d.istekler if i[1].endswith("/sendMediaGroup"))
@@ -168,8 +179,10 @@ class BotTesti(unittest.TestCase):
         self.assertIn("12.00'de", self.mesajlar()[-1])
         self.assertEqual(self.durum()["asama"], "hazir")
 
+        self.assertFalse(bot.HAFTA.exists())  # site, gönderiden önce yeni listeye geçmiyor
         bot.paylas()
         kaplar = self.kaplar()
+        self.assertEqual(kaplar[0]["image_url"], self.siteyi_dogrula([1, 2, 3, 4, 5])["afis"])  # sabahki değil, paylaşılan çizim
         self.assertEqual([True] * 6, [k.get("is_carousel_item") for k in kaplar[:6]])
         self.assertTrue(kaplar[0]["image_url"].endswith("/1-afis.jpg"))
         self.assertEqual("CAROUSEL", kaplar[6]["media_type"])
@@ -242,6 +255,7 @@ class BotTesti(unittest.TestCase):
         self.d.zamlanan = {2}
         bot.paylas()
         self.assertEqual(4, len(self.kaplar()[-2]["children"].split(",")))  # afiş + üç ürün: çift sayı kutu boş bırakır
+        self.siteyi_dogrula([1, 3, 4])
         self.assertIn("Üçü de son 60 günün", self.kaplar()[-2]["caption"])
         self.assertIn("çıkardım: Beta Deneme Ürünü.", self.mesajlar()[-1])
 
@@ -250,6 +264,7 @@ class BotTesti(unittest.TestCase):
         self.d.zamlanan = {1, 2, 3}
         bot.paylas()
         self.assertEqual([], self.kaplar())
+        self.assertFalse(bot.HAFTA.exists())
         self.assertIn("Bu hafta paylaşmadım", self.mesajlar()[-1])
 
     def test_cevapsiz_kalan_paylasim_yinelenmez(self):
@@ -277,10 +292,28 @@ class BotTesti(unittest.TestCase):
         (VERI / "instagram.json").unlink()
         bot.hazirla(0)
         self.assertIn("kendim paylaşamıyorum", self.mesajlar()[-1])
+        album = next(i[2]["media"] for i in self.d.istekler if i[1].endswith("/sendMediaGroup"))
+        self.assertEqual((6, False), (len(album), any("hikaye" in m["media"] for m in album)))
+        ilk = self.siteyi_dogrula([1, 2, 3, 4, 5])
+        self.assertEqual({"id": 1, "ad": "Alfa Deneme Ürünü", "fiyat": 500.0}, {k: ilk["urunler"][0][k] for k in ("id", "ad", "fiyat")})
+        self.d.urunler += [urun(9 + k, f"Marka{k}", t, 10) for k, t in enumerate(("kreatin", "vitamin", "amino-asitler"))]
+        self.bas("yeniden")
+        bot.dinle(self.durum(), 0)
+        self.siteyi_dogrula([u["id"] for u in self.durum()["urunler"]])
+        self.assertNotIn(1, [u["id"] for u in self.durum()["urunler"]])
         self.anahtar_yaz()  # sabah mesajından sonra eklenen anahtar o gün paylaştırmıyor: elle paylaşılmış olabilir
         bot.paylas()
         self.assertEqual([], self.kaplar())
         self.assertEqual(5, len(bot.oku("gecmis.json")))
+
+    def test_bir_aydan_eski_afis_silinir_sitedeki_kalir(self):
+        gun = afis.bugun()
+        eski, sitede, yeni = (f"{gun - dt.timedelta(days=n)}-{ek * 8}" for n, ek in ((40, "a"), (35, "b"), (7, "c")))
+        for k in (eski, sitede, yeni):
+            (YAYIN / k).mkdir()
+        bot.HAFTA.write_text(json.dumps({"afis": f"{bot.YAYIN_ADRESI}/{sitede}/1-afis.jpg"}), encoding="utf-8")
+        bot.eskileri_sil(gun)
+        self.assertEqual(sorted([sitede, yeni]), sorted(k.name for k in YAYIN.iterdir() if k.is_dir()))
 
     def test_anahtar_her_hafta_yenilenir(self):
         self.anahtar_yaz(yas=8)
