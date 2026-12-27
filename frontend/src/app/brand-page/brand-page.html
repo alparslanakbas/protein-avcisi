@@ -235,6 +235,7 @@
                 } @else if (deal.isAtThirtyDayLow) {
                   <span class="absolute left-2 top-[34px] rounded-[6px] border border-[var(--noc-accent)] bg-[var(--noc-card)] px-2 py-0.5 text-[10px] text-[var(--noc-accent)]">30 günün en düşüğü</span>
                 }
+                @if (deal.isGoodTimeToBuy) { <app-alma-zamani class="absolute bottom-2 left-2 flex" /> }
 
                 <!-- Karşılaştırma seçimi — ana sayfadaki kartla aynı desen
                      (stopPropagation: kart tıklaması modalı açıyor). -->

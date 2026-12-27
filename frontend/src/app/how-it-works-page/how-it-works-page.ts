@@ -13,6 +13,12 @@ import { SiteHeader } from '../site-header/site-header';
 export class HowItWorksPage implements OnInit {
   private readonly pageMeta = inject(PageMetaService);
 
+  protected readonly almaKosullari = [
+    'Fiyat, ürünün olağan fiyatından en az %7 düşük.',
+    'Fiyat, son 60 günde gördüğümüz en düşük fiyat.',
+    'Ürünü en az 60 gündür takip ediyoruz ve tükenmiş görünmüyor.',
+  ];
+
   ngOnInit(): void {
     this.pageMeta.set({
       title: 'Nasıl Çalışıyoruz? | Protein Avcısı',

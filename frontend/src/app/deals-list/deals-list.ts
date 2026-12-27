@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink } from '@angular/router';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { LatestRequest } from '../core/latest-request';
 import { filterSelectValue, readFilterSelection, tekSecimEtiketi } from '../core/filter-select';
 import { buildProductJsonLdDescription } from '../core/product-facts';
@@ -56,9 +57,8 @@ const SEARCH_DEBOUNCE_MS = 350;
 // grafiğinden çok daha küçük, kendi ölçüleri (Nocturne referansı: 280×90).
 const HERO_CHART = { width: 280, height: 90, paddingY: 8 };
 
-// timeZone sabit Europe/Istanbul — bkz. product-modal.ts'teki aynı gerekçe
-// (kullanıcının cihaz saat dilimine bırakılırsa aynı an farklı ziyaretçilere
-// farklı "gün/saat" gösterebilirdi, site sadece TR pazarına hizmet ediyor).
+// timeZone sabit Europe/Istanbul: cihazın saat dilimine bırakılırsa aynı an farklı
+// ziyaretçilere farklı "gün/saat" gösterebilirdi (aynı gerekçe product-modal.ts'te).
 const SCAN_TIME_FORMATTER = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul' });
 const SCAN_DATE_FORMATTER = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'long', timeZone: 'Europe/Istanbul' });
 
@@ -110,7 +110,7 @@ const FAQ_ITEMS: { question: string; answer: string }[] = [
 
 @Component({
   selector: 'app-deals-list',
-  imports: [DecimalPipe, FormsModule, KanalDaveti, PreferredProducts, ProductCardSparkline, ProductModal, RouterLink, SezonSeridi],
+  imports: [AlmaZamani, DecimalPipe, FormsModule, KanalDaveti, PreferredProducts, ProductCardSparkline, ProductModal, RouterLink, SezonSeridi],
   templateUrl: './deals-list.html',
 })
 export class DealsList implements OnInit {

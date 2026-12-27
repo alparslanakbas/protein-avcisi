@@ -169,6 +169,7 @@
                 <td class="px-3 py-3 sm:px-4">
                   @if (item.deal.isAtThirtyDayLow) {
                     <span class="text-[var(--noc-accent)]">Evet</span>
+                    @if (item.deal.isGoodTimeToBuy) { <app-alma-zamani class="ml-[7px] inline-block align-middle" /> }
                   } @else {
                     <span class="text-[var(--noc-neutral-500)]">Hayır</span>
                   }

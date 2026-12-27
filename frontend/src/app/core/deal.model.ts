@@ -49,6 +49,8 @@ export interface Deal {
   // Güncel fiyat takip başladığından beri gördüğümüz en düşük fiyatsa takibin başladığı an (ISO), değilse null.
   // "Son 30 günün en düşüğü"nün üst kademesi; bkz. core/takip-dibi.ts ve backend TakipDibi.
   lowestSince?: string | null;
+  // "Alma zamanı" işareti: gerçek indirim en az %7, fiyat son 60 günün dibinde (kural backend AlmaZamani'da).
+  isGoodTimeToBuy?: boolean;
   // Yalnızca tekil ürün ucundan gelir; listelerde donmuş kayıtlar zaten
   // gizlendiği için orada hep varsayılan değerdedir.
   // Markanın KENDİ sitesindeki müşteri puanı — bizim değerlendirmemiz değil,

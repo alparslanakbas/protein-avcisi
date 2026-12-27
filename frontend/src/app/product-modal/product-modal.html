@@ -54,6 +54,8 @@
         <div class="text-right"><div class="text-[26px] font-bold tracking-[-0.035em]">{{ deal().currentPrice | number:'1.2-2' }} ₺</div><div class="text-[11px] text-[var(--noc-neutral-500)]">Güncel fiyat</div></div>
       </div>
 
+      @if (deal().isGoodTimeToBuy) { <app-alma-zamani bicim="kutu" class="mb-4 block" /> }
+
       <div class="mb-4 inline-flex overflow-hidden rounded-[8px] border border-[var(--noc-divider)]">
         @for (range of timeRanges; track range.label) {
           <button

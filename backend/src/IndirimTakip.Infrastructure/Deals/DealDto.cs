@@ -93,4 +93,6 @@ public record DealDto(
     int? CanonicalProductId = null,
     // Güncel fiyat takip başladığından beri gördüğümüz en düşük fiyatsa takibin başladığı an, değilse NULL.
     // "Son 30 günün en düşüğü" rozetinin üst kademesi (IsAtThirtyDayLow şartını taşıyor), bkz. TakipDibi.
-    DateTimeOffset? LowestSince = null);
+    DateTimeOffset? LowestSince = null,
+    // "Alma zamanı" işareti: gerçek indirim en az %7 ve fiyat son 60 günün dibinde (kural ve ölçümü AlmaZamani'da).
+    bool IsGoodTimeToBuy = false);

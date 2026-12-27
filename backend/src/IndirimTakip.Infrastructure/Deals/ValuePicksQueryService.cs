@@ -52,6 +52,7 @@ public sealed class ValuePicksQueryService(
                 LowestPrice = p.LowestPrice30!.Value,
                 p.TrackedSince,
                 p.LowestTrackedPrice,
+                p.LowestPrice60,
             })
             .AsNoTracking()
             .ToListAsync(cancellationToken);
@@ -84,7 +85,8 @@ public sealed class ValuePicksQueryService(
                     otuzGununEnDusugu,
                     s.InStock,
                     AffiliateLinkBuilder.Apply(s.Url, s.BrandName, affiliateOptions.Value),
-                    TakipDibi.Baslangic(otuzGununEnDusugu, s.Price, s.TrackedSince, s.LowestTrackedPrice, simdi));
+                    TakipDibi.Baslangic(otuzGununEnDusugu, s.Price, s.TrackedSince, s.LowestTrackedPrice, simdi),
+                    AlmaZamani.Gecerli(s.Price, s.ReferencePrice, s.LowestPrice60, s.TrackedSince, s.InStock, simdi));
             })
             .ToList();
 

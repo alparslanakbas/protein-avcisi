@@ -14,8 +14,8 @@
           <i class="ph ph-storefront"></i>
         </span>
         <span class="pa-method-step-index" aria-hidden="true">1</span>
-        <h2>Resmî marka siteleri</h2>
-        <p><strong>8 markadan</strong> güncel ürün fiyatlarını topluyoruz.</p>
+        <h2>Marka ve bayi siteleri</h2>
+        <p><strong>100'den fazla markanın</strong> güncel ürün fiyatlarını topluyoruz.</p>
       </li>
 
       <li class="pa-method-step">
@@ -92,6 +92,67 @@
           </p>
         </div>
       </aside>
+    </section>
+
+    <!-- Sayılar 27 Aralık 2026 ölçümü (backend AlmaZamani'nın açıklaması); ocak verisiyle yenilenecek. -->
+    <section id="alma-zamani" class="pa-method-decision" aria-labelledby="alma-zamani-baslik">
+      <header class="pa-method-decision-head">
+        <span class="pa-method-decision-icon" aria-hidden="true">
+          <i class="ph ph-thumbs-up"></i>
+        </span>
+        <div>
+          <h2 id="alma-zamani-baslik">“Alma zamanı” işareti ne demek?</h2>
+          <p>
+            Her gerçek indirim almak için en iyi an değil: bazı ürünler birkaç hafta sonra daha da ucuzluyor. Bu işareti
+            yalnızca üç koşul birlikte sağlanınca koyuyoruz.
+          </p>
+        </div>
+      </header>
+
+      <div class="mx-auto max-w-[770px]">
+        <ul class="mt-[16px] grid gap-[10px] text-[13px] leading-[20px] sm:grid-cols-3">
+          @for (kosul of almaKosullari; track kosul) {
+            <li class="flex items-start gap-[9px] rounded-[11px] border border-[var(--noc-divider)] bg-[var(--noc-surface)] px-[14px] py-[12px]">
+              <i class="ph ph-check mt-[2px] shrink-0 text-[16px] text-[var(--pa-positive)]" aria-hidden="true"></i>{{ kosul }}
+            </li>
+          }
+        </ul>
+
+        <h3 class="mt-[24px] text-[16px] font-bold">Geçmişte ne oldu?</h3>
+        <p class="mt-[5px] text-[13px] leading-[20px] text-[var(--noc-neutral-500)]">
+          Kuralı kendi fiyat kayıtlarımızda geriye doğru denedik ve sonraki 30 güne baktık. “Pahalandı” ve “ucuzladı”,
+          fiyatın en az %7 değişmesi demek.
+        </p>
+        <table class="mt-[12px] w-full border-collapse text-left text-[13px] tabular-nums">
+          <thead class="text-[12px] text-[var(--noc-neutral-500)]">
+            <tr class="border-b border-[var(--noc-divider)]">
+              <th scope="col" class="py-[8px] pr-[8px] font-medium">1-26 Kasım 2026</th>
+              <th scope="col" class="px-[8px] py-[8px] text-right font-medium">Pahalandı</th>
+              <th scope="col" class="py-[8px] pl-[8px] text-right font-medium">Ucuzladı</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr class="border-b border-[var(--noc-divider)]">
+              <th scope="row" class="py-[10px] pr-[8px] font-normal">İşareti alan 647 ürün</th>
+              <td class="px-[8px] py-[10px] text-right text-[17px] font-bold text-[var(--pa-positive)]">%88</td>
+              <td class="py-[10px] pl-[8px] text-right">%3</td>
+            </tr>
+            <tr>
+              <th scope="row" class="py-[10px] pr-[8px] font-normal">İşareti almayan 1.793 ürün</th>
+              <td class="px-[8px] py-[10px] text-right">%11</td>
+              <td class="py-[10px] pl-[8px] text-right">%11</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="mt-[12px] text-[13px] leading-[20px] text-[var(--noc-neutral-500)]">
+          Kasım indirimlerin en yoğun olduğu ay, bu yüzden oran yüksek. Ekimin son üç haftasında işareti alacak 122 ürünün
+          74'ü pahalandı, 5'i ucuzladı. Sayıları ocak verisiyle yenileyeceğiz.
+        </p>
+        <p class="mt-[10px] text-[13px] leading-[20px] text-[var(--noc-neutral-500)]">
+          İşaret bir garanti değil: mağaza ertesi gün daha iyi bir kampanya başlatabilir. Yalnızca fiyata bakar, ürünün
+          sana uygun olup olmadığını söylemez. Ortaklık anlaşmaları işareti etkilemez.
+        </p>
+      </div>
     </section>
 
     <section class="pa-method-principles" aria-labelledby="principles-title">

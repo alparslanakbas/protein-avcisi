@@ -17,6 +17,8 @@ export interface ValuePick {
   isAtThirtyDayLow: boolean;
   // Takip başladığından beri en düşük fiyattaysa takibin başladığı an (bkz. Deal.lowestSince).
   lowestSince?: string | null;
+  // "Alma zamanı" işareti (bkz. Deal.isGoodTimeToBuy).
+  isGoodTimeToBuy?: boolean;
   inStock: boolean | null;
   storeUrl: string;
 }

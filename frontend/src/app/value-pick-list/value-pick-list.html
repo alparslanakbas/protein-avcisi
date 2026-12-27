@@ -70,6 +70,7 @@
                   @if (pick.seller) {
                     <span>{{ pick.seller }} satıyor</span>
                   }
+                  @if (pick.isGoodTimeToBuy) { <app-alma-zamani class="flex" /> }
                   @if (pick.lowestSince) {
                     <span class="pa-positive-badge whitespace-nowrap" [title]="takipDibiAciklamasi(pick.lowestSince)">{{ takipDibiEtiketi(pick.lowestSince) }}</span>
                   } @else if (pick.isAtThirtyDayLow) {

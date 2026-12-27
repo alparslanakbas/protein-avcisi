@@ -3,6 +3,7 @@ import { Component, OnInit, computed, effect, inject, signal } from '@angular/co
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { LatestRequest } from '../core/latest-request';
 import { buildBrandCategoryFaqs, buildBrandFaqs } from '../core/brand-faqs';
 import { buildBreadcrumbJsonLd } from '../core/breadcrumb';
@@ -58,7 +59,7 @@ export function aramaDisiMarka(ilkToplam: number | null, kuponSayisi: number | n
 
 @Component({
   selector: 'app-brand-page',
-  imports: [DecimalPipe, FormsModule, RouterLink, ProductCardSparkline, ProductModal, SiteHeader],
+  imports: [AlmaZamani, DecimalPipe, FormsModule, RouterLink, ProductCardSparkline, ProductModal, SiteHeader],
   templateUrl: './brand-page.html',
 })
 export class BrandPage implements OnInit {

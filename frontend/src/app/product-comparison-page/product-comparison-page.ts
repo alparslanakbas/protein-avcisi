@@ -6,6 +6,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { CATEGORY_LABELS } from '../core/category-labels';
 import { ComparisonService } from '../core/comparison.service';
 import { Deal } from '../core/deal.model';
@@ -47,7 +48,7 @@ interface ComparedProduct {
 // ve sunucuda render ediliyor.
 @Component({
   selector: 'app-product-comparison-page',
-  imports: [DecimalPipe, RouterLink, SiteHeader],
+  imports: [AlmaZamani, DecimalPipe, RouterLink, SiteHeader],
   templateUrl: './product-comparison-page.html',
 })
 export class ProductComparisonPage implements OnInit {

@@ -2,6 +2,7 @@ import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { DealsService } from '../core/deals.service';
 import { displayName } from '../core/display-name';
 import { LatestRequest } from '../core/latest-request';
@@ -25,7 +26,7 @@ const PROTEIN_TYPES: { value: string | null; label: string }[] = [
 // fiyatına göre, her markadan bir ürün (bkz. /api/value-picks).
 @Component({
   selector: 'app-value-pick-list',
-  imports: [DecimalPipe, RouterLink],
+  imports: [AlmaZamani, DecimalPipe, RouterLink],
   templateUrl: './value-pick-list.html',
 })
 export class ValuePickList implements OnInit {

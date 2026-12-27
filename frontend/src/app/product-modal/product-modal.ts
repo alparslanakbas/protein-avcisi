@@ -3,6 +3,7 @@ import { Component, PLATFORM_ID, computed, effect, inject, input, output, signal
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { brandSlug } from '../core/brand-slug';
 import { dedupeSameDaySamePrice, hoverAlign, nearestPointIndex, tooltipDateLabel } from '../core/chart-hover';
 import { buildProductFacts } from '../core/product-facts';
@@ -65,7 +66,7 @@ const tooltipDateTimeFormatter = new Intl.DateTimeFormat('tr-TR', {
 
 @Component({
   selector: 'app-product-modal',
-  imports: [DecimalPipe, KanalDaveti, ShareButton, RouterLink, FormsModule],
+  imports: [AlmaZamani, DecimalPipe, KanalDaveti, ShareButton, RouterLink, FormsModule],
   templateUrl: './product-modal.html',
 })
 export class ProductModal {

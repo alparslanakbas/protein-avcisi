@@ -20,7 +20,9 @@ public sealed record ValuePickDto(
     // Ortaklık kodu eklenmiş mağaza adresi (bkz. DealDto.StoreUrl).
     string StoreUrl,
     // Takip başladığından beri en düşük fiyattaysa takibin başladığı an (bkz. DealDto.LowestSince, TakipDibi).
-    DateTimeOffset? LowestSince = null);
+    DateTimeOffset? LowestSince = null,
+    // "Alma zamanı" işareti (bkz. DealDto.IsGoodTimeToBuy, AlmaZamani).
+    bool IsGoodTimeToBuy = false);
 
 /// <param name="EligibleCount">Kilogram fiyatı hesaplanabilen, korumalardan geçen ürün sayısı (her markadan bir ürün seçilmeden önce).</param>
 public sealed record ValuePicksDto(IReadOnlyList<ValuePickDto> Items, int EligibleCount);

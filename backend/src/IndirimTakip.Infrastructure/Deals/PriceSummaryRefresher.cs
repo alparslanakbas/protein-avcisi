@@ -136,7 +136,8 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
         //            sınırı. Aradan önceki noktalar da sayılıyor, çünkü yalnızca etiketi eksiltebilirler: birkaç
         //            gün listeden kaybolup zamlı dönen ürünün eski ucuz fiyatı unutulmamalı (25 Aralık,
         //            WheyProof UK'de 45 etiket). Üst sınır (`olagan`) ise yalnız aradan sonrasından geliyor.
-        // `tum`    : bütün geçmişin en düşük fiyatı ve ilk taraması (takip dibi rozeti, bkz. TakipDibi).
+        // `tum`    : bütün geçmişin en düşük fiyatı ve ilk taraması (takip dibi rozeti, bkz. TakipDibi), aynı okumada
+        //            son AlmaZamani.PencereGun günün en düşüğü (alma zamanı işareti).
         //            Tablonun tamamını okuyor: canlıda 915 bin satır 0,18 sn (7 Ekim).
         //
         // Penceresi boş ürünlerde (30 gündür taranmayan) referans eskisi gibi
@@ -211,13 +212,14 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 GROUP BY g."ProductId"
             ),
             tum AS (
-                SELECT ph."ProductId", MIN(ph."Price") AS en_dusuk, MIN(ph."ScrapedAt") AS ilk
+                SELECT ph."ProductId", MIN(ph."Price") AS en_dusuk, MIN(ph."ScrapedAt") AS ilk,
+                       MIN(ph."Price") FILTER (WHERE ph."ScrapedAt" >= @almaBaslangici) AS alma_dibi
                 FROM "PriceHistories" ph
                 GROUP BY ph."ProductId"
             ),
             yeni AS (
                 SELECT son."ProductId", son."Price", son."StoreOldPrice", son."ScrapedAt",
-                       pencere.en_dusuk,
+                       pencere.en_dusuk, tum.alma_dibi,
                        -- LEAST NULL'u atlıyor: aday değilse `onceki` yok. Olağan fiyat hiç yoksa ya da bugünküyle
                        -- arasındaki fark yuvarlama kadarsa (EnAzIndirimPayi) güncel fiyat.
                        CASE WHEN pencere."ProductId" IS NULL THEN NULL
@@ -240,6 +242,7 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 "LatestScrapedAt"       = yeni."ScrapedAt",
                 "ReferencePrice30"      = yeni.referans,
                 "LowestPrice30"         = yeni.en_dusuk,
+                "LowestPrice60"         = yeni.alma_dibi,
                 "TrackedSince"          = yeni.takip_baslangici,
                 "LowestTrackedPrice"    = yeni.takip_en_dusuk,
                 "PriceSummaryUpdatedAt" = @simdi
@@ -251,6 +254,7 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                  OR p."LatestScrapedAt" IS DISTINCT FROM yeni."ScrapedAt"
                  OR p."ReferencePrice30" IS DISTINCT FROM yeni.referans
                  OR p."LowestPrice30"   IS DISTINCT FROM yeni.en_dusuk
+                 OR p."LowestPrice60"   IS DISTINCT FROM yeni.alma_dibi
                  OR p."TrackedSince"    IS DISTINCT FROM yeni.takip_baslangici
                  OR p."LowestTrackedPrice" IS DISTINCT FROM yeni.takip_en_dusuk
               );
@@ -270,6 +274,7 @@ public sealed class PriceSummaryRefresher(AppDbContext db, ILogger<PriceSummaryR
                 new Npgsql.NpgsqlParameter("ayniIndirim", AyniIndirimPayi),
                 new Npgsql.NpgsqlParameter("enAzIndirim", EnAzIndirimPayi),
                 new Npgsql.NpgsqlParameter("boslukEsigi", TimeSpan.FromHours(BoslukEsigiSaat)),
+                new Npgsql.NpgsqlParameter("almaBaslangici", simdi.AddDays(-AlmaZamani.PencereGun)),
                 new Npgsql.NpgsqlParameter("simdi", simdi),
             ],
             cancellationToken);

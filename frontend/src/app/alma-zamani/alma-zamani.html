@@ -1,0 +1,20 @@
+@if (bicim() === 'rozet') {
+  <!-- Rengi iki temada da aynı: kartlarda ürün fotoğrafının üstünde duruyor, fotoğraf temayla değişmiyor. -->
+  <span
+    title="Olağan fiyatından en az %7 ucuz ve son 60 günün en düşük fiyatı"
+    class="inline-flex items-center gap-[4px] whitespace-nowrap rounded-full bg-[#16794b] px-[8px] py-[4px] text-[11px] font-bold leading-none text-white"
+  ><i class="ph-fill ph-thumbs-up text-[12px]" aria-hidden="true"></i>Alma zamanı</span>
+} @else {
+  <div class="flex items-start gap-[12px] rounded-[10px] border border-[color-mix(in_srgb,var(--pa-positive)_32%,transparent)] bg-[var(--pa-positive-bg)] px-[14px] py-[12px] text-left">
+    <i class="ph-fill ph-thumbs-up mt-[1px] shrink-0 text-[20px] text-[var(--pa-positive)]" aria-hidden="true"></i>
+    <div class="min-w-0">
+      <p class="text-[14px] font-bold leading-snug text-[var(--pa-positive)]">Alma zamanı</p>
+      <p class="mt-[3px] text-[13px] leading-[19px] text-[var(--noc-text)]">
+        Fiyat, ürünün olağan fiyatından en az %7 düşük ve son 60 günün en düşüğü. Geçmişte bu durumdaki ürünlerin çoğu
+        bir ay içinde pahalandı.
+        <!-- Düz bağlantı: yönlendirici bölüme kaydırmıyor, sayfanın kendisi açılınca tarayıcı kaydırıyor. -->
+        <a href="/nasil-calisiyoruz#alma-zamani" class="whitespace-nowrap font-semibold underline underline-offset-2 hover:text-[var(--pa-positive)]">Nasıl karar veriyoruz?</a>
+      </p>
+    </div>
+  </div>
+}

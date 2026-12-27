@@ -3,6 +3,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { LatestRequest } from '../core/latest-request';
 import { buildBreadcrumbJsonLd } from '../core/breadcrumb';
 import { canonicalOrigin } from '../core/canonical-link';
@@ -29,7 +30,7 @@ const SEARCH_DEBOUNCE_MS = 350;
 
 @Component({
   selector: 'app-category-page',
-  imports: [DecimalPipe, RouterLink, FormsModule, ProductModal, SiteHeader],
+  imports: [AlmaZamani, DecimalPipe, RouterLink, FormsModule, ProductModal, SiteHeader],
   templateUrl: './category-page.html',
 })
 export class CategoryPage implements OnInit {

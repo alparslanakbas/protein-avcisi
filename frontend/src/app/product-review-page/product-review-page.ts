@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 
+import { AlmaZamani } from '../alma-zamani/alma-zamani';
 import { dedupeSameDaySamePrice, hoverAlign, nearestPointIndex, tooltipDateLabel } from '../core/chart-hover';
 import { buildPageTitle, buildReviewDescription, formatPercent, formatPriceText } from '../core/meta-description';
 import { buildProductFacts, buildProductJsonLdDescription } from '../core/product-facts';
@@ -48,7 +49,7 @@ interface NutritionRow {
 // taraflı görünmeyelim diye.
 @Component({
   selector: 'app-product-review-page',
-  imports: [DecimalPipe, RouterLink, SiteHeader],
+  imports: [AlmaZamani, DecimalPipe, RouterLink, SiteHeader],
   templateUrl: './product-review-page.html',
 })
 export class ProductReviewPage implements OnInit {

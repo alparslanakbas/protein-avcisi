@@ -346,6 +346,9 @@ namespace IndirimTakip.Infrastructure.Migrations
                     b.Property<decimal?>("LowestPrice30")
                         .HasColumnType("numeric");
 
+                    b.Property<decimal?>("LowestPrice60")
+                        .HasColumnType("numeric");
+
                     b.Property<decimal?>("LowestTrackedPrice")
                         .HasColumnType("numeric");
 

@@ -202,6 +202,9 @@ public class Product
     /// <summary>Son 30 günün EN DÜŞÜK fiyatı — "30 günün en düşüğü" rozeti.</summary>
     public decimal? LowestPrice30 { get; set; }
 
+    /// <summary>Son 60 günün EN DÜŞÜK fiyatı — "Alma zamanı" işareti (bkz. AlmaZamani).</summary>
+    public decimal? LowestPrice60 { get; set; }
+
     /// <summary>
     /// Takip başlangıcı: ürünün ilk fiyat noktası. Son 30 günde 72 saatten uzun bir ara varsa ürün yeniden
     /// başlamış sayılıyor ve başlangıç aradan sonraki ilk tarama (olağan fiyattaki boşluk kuralıyla aynı).

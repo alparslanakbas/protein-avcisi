@@ -43,6 +43,9 @@ public partial class DealsQueryService
             AffiliateLinkBuilder.Apply(row.Product.Url, row.BrandName, affiliateOptions.Value),
             // Liste sorguları ürün satırını bütünüyle yüklüyor; takip özeti ek sorgu istemiyor.
             LowestSince: TakipDibi.Baslangic(
-                otuzGununEnDusugu, latest.Price, row.Product.TrackedSince, row.Product.LowestTrackedPrice, DateTimeOffset.UtcNow));
+                otuzGununEnDusugu, latest.Price, row.Product.TrackedSince, row.Product.LowestTrackedPrice, DateTimeOffset.UtcNow),
+            IsGoodTimeToBuy: AlmaZamani.Gecerli(
+                latest.Price, row.Product.ReferencePrice30, row.Product.LowestPrice60, row.Product.TrackedSince,
+                row.Product.InStock, DateTimeOffset.UtcNow));
     }
 }
