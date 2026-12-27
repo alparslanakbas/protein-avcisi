@@ -410,5 +410,5 @@ def aciklama(urunler, gun):
     hepsi = {3: "Üçü de", 5: "Beşi de", 7: "Yedisi de"}.get(len(urunler), "Hepsi")
     return "\n".join([f"Haftanın avı, {gun_ay(gun)}. {hepsi} son 60 günün en düşük fiyatında.", "", *map(satir, urunler), "",
                       "Ürünün altındaki çizgi kendi kaydettiğimiz fiyat geçmişi; mağazanın yazdığı eski fiyat değil.",
-                      "Bağlantılar profildeki sitede. Fiyatı mağaza değiştirebilir, almadan önce bak.", "",
+                      "Mağaza bağlantısı sitede: profildeki bağlantıya gir, ürünün adını arat. Fiyatı mağaza değiştirebilir, almadan önce bak.", "",
                       "#proteintozu #kreatin #supplement #indirim #fitness"])
