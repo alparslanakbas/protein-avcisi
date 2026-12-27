@@ -10,7 +10,7 @@ import { brandSlug } from './core/brand-slug';
 import { canonicalOrigin } from './core/canonical-link';
 import { CATEGORY_LABELS } from './core/category-labels';
 import { DealsService } from './core/deals.service';
-import { KANALLAR } from './core/kanallar';
+import { INSTAGRAM, KANALLAR } from './core/kanallar';
 import { upsertJsonLdScript } from './core/page-meta.service';
 import { FOUNDER, SITE_NAME } from './core/site-identity';
 import { ComparisonBar } from './comparison-bar/comparison-bar';
@@ -111,7 +111,7 @@ export class App implements OnInit {
       // Google Organization logosu için raster ve en az 112 px istiyor; SVG
       // desteklenmiyor. Yeni logodan üretilen 512 px ikon.
       logo: `${origin}/icons/icon-512x512.png`,
-      sameAs: KANALLAR.map((kanal) => kanal.adres),
+      sameAs: [...KANALLAR, INSTAGRAM].map((kanal) => kanal.adres),
       founder: {
         '@type': 'Person',
         name: FOUNDER.name,

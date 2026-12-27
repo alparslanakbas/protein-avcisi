@@ -10,10 +10,10 @@
       </div>
     </div>
     <div class="grid gap-[10px] sm:grid-cols-2 lg:grid-cols-1">
-      @for (kanal of kanallar; track kanal.ad) {
-        <a [href]="kanal.adres" target="_blank" rel="noopener" class="group flex h-[44px] items-center gap-[10px] rounded-[10px] border border-white/15 bg-white/[0.04] px-[14px] text-[14px] font-semibold text-white transition-colors hover:border-[#8879f6]/70 hover:bg-white/[0.09]">
-          <i [class]="kanal.ikon + ' text-[22px]'" [style.color]="kanal.renk" aria-hidden="true"></i>{{ kanal.ad }} kanalını aç
-          <i class="ph ph-arrow-square-out ml-auto text-[17px] text-[#aeb4ce] group-hover:text-white" aria-hidden="true"></i>
+      @for (kanal of banttakiler; track kanal.ad) {
+        <a [href]="kanal.adres" target="_blank" rel="noopener" class="group flex h-[44px] items-center gap-[10px] rounded-[10px] border border-white/15 bg-white/[0.04] px-[14px] text-[14px] font-semibold text-white transition-colors hover:border-[#8879f6]/70 hover:bg-white/[0.09] sm:last:col-span-2 lg:last:col-span-1 lg:max-xl:px-[10px] lg:max-xl:text-[13px]">
+          <i [class]="kanal.ikon + ' text-[22px]'" [style.color]="kanal.renk" aria-hidden="true"></i>{{ kanal.yazi }}
+          <i class="ph ph-arrow-square-out ml-auto text-[17px] text-[#aeb4ce] group-hover:text-white lg:max-xl:hidden" aria-hidden="true"></i>
         </a>
       }
     </div>
