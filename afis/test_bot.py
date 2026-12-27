@@ -363,6 +363,12 @@ class MetinTesti(unittest.TestCase):
         for ad in ("Creatine Monohydrate", "ISO 100 Hydrolyzed", "BCAA 2:1:1 Powder 400gr", "Omega 3 D3+K2"):
             self.assertFalse(afis.AD_DISI.search(afis.sade(ad)), ad)
 
+    def test_etiketler_haftanin_urunlerinden(self):
+        kitle = " #sporcubeslenmesi #fitnessturkiye #vücutgeliştirme"
+        for turler, beklenen in ((("vitamin", "kreatin", "amino-asitler", "protein-tozu"), "#proteintozu #kreatin" + kitle),
+                                 (("yulaf", "amino-asitler", "kilo-hacim"), "#gainer #aminoasit" + kitle), (("yulaf",), kitle.strip())):
+            self.assertEqual(beklenen, afis.etiketler([urun(k, f"M{k}", tur, 20) for k, tur in enumerate(turler)]))
+
     def test_boy(self):
         for boy, birim, belli in (("1.2 Kg", "1,2 kg", True), ("5000 Gr", "5 kg", True), ("90 Softjel", "90 softjel", True), ("36 Gr", "36 g", False), (None, "", False)):
             self.assertEqual((birim, belli), (afis.boy_yaz({"size": boy}), afis.boyu_belli({"size": boy})))

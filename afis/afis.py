@@ -28,6 +28,11 @@ AD_DISI = re.compile(r"yag yak|burner|thermo|termojen|zayifla|slim|carnitin|karn
 KISALTMA = {"wpc", "wpi", "bcaa", "eaa", "zma", "htp", "hcl", "nrg", "hiq", "ssn", "xl"}
 VITRIN = ("kreatin", "protein-tozu", "pre-workout", "kilo-hacim")  # büyük kutuya bunlardan biri
 TEKRAR = 21  # gün
+# Instagram en çok beş etiket alıyor ve genel olanın değil gönderiyi anlatanın işe yaradığını söylüyor: ikisi o haftanın
+# ürünlerinden (sıra: en çok aranan tür önce), üçü spor yapanların baktığı Türkçe etiketler.
+TUR_ETIKETI = {"protein-tozu": "#proteintozu", "kreatin": "#kreatin", "pre-workout": "#preworkout", "kilo-hacim": "#gainer",
+               "amino-asitler": "#aminoasit", "vitamin": "#vitamin"}
+KITLE_ETIKETI = ["#sporcubeslenmesi", "#fitnessturkiye", "#vücutgeliştirme"]
 
 
 class AfisHatasi(Exception):
@@ -406,9 +411,14 @@ def satir(d):
             f" (olağan fiyatı {tl_duz(d['referencePrice'])}, {nerede(d)})")
 
 
+def etiketler(urunler):
+    turler = {d["category"] for d in urunler}
+    return " ".join([e for tur, e in TUR_ETIKETI.items() if tur in turler][:2] + KITLE_ETIKETI)
+
+
 def aciklama(urunler, gun):
     hepsi = {3: "Üçü de", 5: "Beşi de", 7: "Yedisi de"}.get(len(urunler), "Hepsi")
     return "\n".join([f"Haftanın avı, {gun_ay(gun)}. {hepsi} son 60 günün en düşük fiyatında.", "", *map(satir, urunler), "",
                       "Ürünün altındaki çizgi kendi kaydettiğimiz fiyat geçmişi; mağazanın yazdığı eski fiyat değil.",
                       "Mağaza bağlantısı sitede: profildeki bağlantıya gir, ürünün adını arat. Fiyatı mağaza değiştirebilir, almadan önce bak.", "",
-                      "#proteintozu #kreatin #supplement #indirim #fitness"])
+                      etiketler(urunler)])
