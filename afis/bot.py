@@ -20,7 +20,7 @@ YAYIN = Path(os.environ.get("AFIS_YAYIN", "/gorsel"))  # ürün görsellerinin a
 YAYIN_ADRESI = afis.GENEL_API + "/api/gorsel/afis"
 HAFTA = YAYIN / ".hafta.json"  # sitedeki /haftanin-avi sayfasının listesi (arka uç: HaftaninAviServisi)
 TELEGRAM = os.environ.get("AFIS_TELEGRAM", "https://api.telegram.org")
-GRAPH = os.environ.get("AFIS_GRAPH", "https://graph.instagram.com")
+GRAPH = os.environ.get("AFIS_GRAPH", "https://graph.facebook.com")
 SURUM = "v27.0"
 SOHBET = os.environ.get("TELEGRAM_YONETICI_SOHBET", "")
 YONETIM = {"X-Admin-Key": os.environ.get("ADMIN_API_KEY", "")}
@@ -44,7 +44,8 @@ class Reddedildi(BotHatasi):
             j = {}
         h = j.get("error") if isinstance(j.get("error"), dict) else {}
         self.kod, self.hata = kod, h.get("code")
-        super().__init__(f"{kod}/{h.get('code', '')}/{h.get('error_subcode', '')} {h.get('error_user_msg') or h.get('message') or j.get('description') or ''}".strip())
+        metin = f"{kod}/{h.get('code', '')}/{h.get('error_subcode', '')} {h.get('error_user_msg') or h.get('message') or j.get('description') or ''}".strip()
+        super().__init__(re.sub(r"[\w|-]{40,}", "…", metin))  # Meta bozuk bulduğu anahtarı hata metninde geri yazıyor
 
 
 def iste(adres, govde=None, baslik=None, sure=60):
@@ -93,10 +94,11 @@ def kontrol_mesaji(durum):
         return "Bu hafta paylaşılmayacak.", [("Yine de paylaş", f"geri|{gun}")]
     yeniden = ("Başka ürünlerle çiz", f"yeniden|{gun}")
     if not durum["otomatik"]:
-        return ("Bu haftanın afişi. Instagram anahtarı eklenmediği için kendim paylaşamıyorum; görselleri kaydedip üstteki metinle "
-                f"paylaşabilirsin. Profildeki bağlantının açtığı sayfada artık bu ürünler var.{durum['uyari']}"), [yeniden]
+        neden = durum["uyari"] or "Instagram anahtarı eklenmediği için kendim paylaşamıyorum"
+        return (f"Bu haftanın afişi. {neden}; görselleri kaydedip üstteki metinle paylaşabilirsin. "
+                "Profildeki bağlantının açtığı sayfada artık bu ürünler var."), [yeniden]
     return ("Bu haftanın afişi. Saat 12.00'de fiyatları yeniden okuyup Instagram'da paylaşacağım; o saate kadar fiyatı yükselen "
-            f"ürün olursa çıkarırım.{durum['uyari']}"), [("Bu hafta geç", f"gec|{gun}"), yeniden]
+            "ürün olursa çıkarırım."), [("Bu hafta geç", f"gec|{gun}"), yeniden]
 
 
 def kontrolu_tazele(durum):
@@ -233,7 +235,7 @@ def hazirla(dakika=None):
     if (eski := oku("durum.json")).get("gun") == str(gun) and eski["asama"].startswith("paylas"):
         sys.exit("Bugünün afişi zaten paylaşıldı.")
     eskileri_sil(gun)
-    kayit, uyari = anahtari_tazele()
+    kayit, uyari = anahtari_dene()
     bekleyen = telegram("getUpdates", offset=-1)  # önceki haftadan kalan basışlar atlansın
     durum = {"gun": str(gun), "asama": "yok", "otomatik": bool(kayit), "uyari": uyari, "denenen": [], "urunler": [],
              "sira": bekleyen[-1]["update_id"] + 1 if bekleyen else 0}
@@ -278,25 +280,29 @@ def instagram(kayit, yontem, yol, **alan):
     return iste(f"{GRAPH}/{SURUM}/{yol}", alan, baslik, sure=120)
 
 
-def anahtari_tazele():
-    """Anahtar 60 günlük ve süresi dolunca uzatılamıyor: her hafta yenileniyor. (kayıt, mesaja eklenecek uyarı) döner."""
+def anlik(e):
+    """Meta'nın o anki sorunu ya da istek sınırı; beklemek yetiyor."""
+    return isinstance(e, Ulasilamadi) or isinstance(e, Reddedildi) and (e.kod >= 500 or e.hata in (-2, 1, 2, 4, 17))
+
+
+def izni_dene(kayit):
+    """Bu uç ancak paylaşma izni olan anahtara cevap veriyor."""
+    instagram(kayit, "GET", f"{kayit['hesap']}/content_publishing_limit", fields="quota_usage")
+
+
+def anahtari_dene():
+    """Anahtarın süresi dolmuyor ama izni Instagram'dan ya da Meta'dan kaldırılabilir; sabah denenince elle paylaşmaya vakit kalıyor.
+    (kayıt, kendisinin neden paylaşamadığı) döner."""
     kayit = oku("instagram.json")
     if not kayit:
         return None, ""
-    alindi, bitis = (dt.datetime.fromisoformat(kayit[k]) for k in ("alindi", "bitis"))
-    if simdi() - alindi < dt.timedelta(days=5):
-        return kayit, ""
     try:
-        y = iste(f"{GRAPH}/refresh_access_token?" + urlencode({"grant_type": "ig_refresh_token", "access_token": kayit["anahtar"]}))
-        kayit.update(anahtar=y["access_token"], alindi=simdi().isoformat(), bitis=(simdi() + dt.timedelta(seconds=y["expires_in"])).isoformat())
-        yaz("instagram.json", kayit)
-        return kayit, ""
-    except (BotHatasi, KeyError) as e:
-        print("Instagram anahtarı yenilenemedi:", e)
-        kalan = (bitis - simdi()).days
-        if kalan < 0:
-            return None, "\n\nInstagram anahtarının süresi dolmuş, yenisini eklemen gerekiyor."
-        return kayit, f"\n\nInstagram anahtarı yenilenemedi, {kalan} gün sonra süresi doluyor."
+        izni_dene(kayit)
+    except BotHatasi as e:
+        print("Instagram anahtarı denenemedi:", e)
+        if not anlik(e):
+            return None, "Instagram anahtarı artık geçmiyor, yenisi eklenene kadar kendim paylaşamıyorum"
+    return kayit, ""
 
 
 def kapsayici(kayit, **alan):
@@ -306,7 +312,7 @@ def kapsayici(kayit, **alan):
             kap = instagram(kayit, "POST", f"{kayit['hesap']}/media", **alan)["id"]
             break
         except (Ulasilamadi, Reddedildi) as e:
-            if deneme == 3 or (isinstance(e, Reddedildi) and e.kod < 500 and e.hata not in (-2, 2)):
+            if deneme == 3 or not anlik(e):
                 raise
             time.sleep(30)
     for _ in range(20):
@@ -401,20 +407,26 @@ def anahtar():
         signal.alarm(900)  # pencere yarıda kapatılırsa konteyner sonsuza dek beklemesin
     kayit = {"anahtar": getpass.getpass("Instagram anahtarını yapıştırıp Enter'a bas (yazarken görünmez): ").strip()}
     try:
-        ben = instagram(kayit, "GET", "me", fields="user_id,username,account_type")
-        ben = ben["data"][0] if "data" in ben else ben
-        kayit["hesap"] = str(ben["user_id"])
-        instagram(kayit, "GET", f"{kayit['hesap']}/content_publishing_limit", fields="quota_usage")
+        # /me burada Instagram hesabı değil, Meta'nın sistem kullanıcısı.
+        hesaplar = instagram(kayit, "GET", "me/assigned_instagram_accounts", fields="id,username")["data"]
+        for h in hesaplar:
+            kayit.update(hesap=h["id"], ad=h["username"])
+            izni_dene(kayit)
+            if input(f"Hesap: @{h['username']}, paylaşma izni var. Bu hesap mı? (e/h): ").strip().lower() == "e":
+                break
+        else:
+            sys.exit("Kaydedilmedi." if hesaplar else "Kaydedilmedi: bu anahtar hiçbir Instagram hesabını açmıyor.")
     except BotHatasi as e:
         sys.exit(f"Instagram bu anahtarı kabul etmedi, bir şey kaydedilmedi: {e}")
-    tur = {"BUSINESS": "işletme", "MEDIA_CREATOR": "içerik üreticisi"}.get(str(ben.get("account_type")).upper(), ben.get("account_type"))
-    print(f"Hesap: @{ben['username']} ({tur}). Paylaşma izni var.")
-    if input("Bu hesap mı? (e/h): ").strip().lower() != "e":
-        sys.exit("Kaydedilmedi.")
-    kayit.update(ad=ben["username"], alindi=simdi().isoformat(), bitis=(simdi() + dt.timedelta(days=60)).isoformat())
+    try:
+        bitis = instagram(kayit, "GET", "debug_token", input_token=kayit["anahtar"])["data"]["expires_at"]
+        sure = f"{dt.datetime.fromtimestamp(bitis, dt.timezone.utc):%d.%m.%Y} tarihinde doluyor" if bitis else "dolmuyor"
+    except (BotHatasi, KeyError):
+        sure = "okunamadı"
+    kayit.update(alindi=simdi().isoformat(), sure=sure)
     yaz("instagram.json", kayit)
-    print("Kaydedildi. Bir sonraki salı ilk paylaşımı bot yapacak.")
-    yolla(f"Instagram bağlandı: @{ben['username']}. Salı günü afişi 10.00'da buraya yollayıp 12.00'de paylaşacağım.")
+    print(f"Kaydedildi. Anahtarın süresi {sure}. Bir sonraki salı ilk paylaşımı bot yapacak.")
+    yolla(f"Instagram bağlandı: @{kayit['ad']}. Anahtarın süresi {sure}. Salı günü afişi 10.00'da buraya yollayıp 12.00'de paylaşacağım.")
 
 
 def main():

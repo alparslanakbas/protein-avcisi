@@ -11,7 +11,7 @@ from PIL import Image
 
 GECICI = tempfile.TemporaryDirectory()
 VERI, YAYIN = Path(GECICI.name, "veri"), Path(GECICI.name, "gorsel")
-ANAHTAR, BOT = "GIZLI-INSTAGRAM-ANAHTARI", "123:GIZLI-BOT-ANAHTARI"
+ANAHTAR, BOT = "EAA" + "GIZLIANAHTAR" * 5, "123:GIZLI-BOT-ANAHTARI"
 
 
 def resim(renk="white"):
@@ -47,7 +47,7 @@ class Sahte(BaseHTTPRequestHandler):
         d.istekler.append((self.command, yol, govde, dict(self.headers)))
         if yol.startswith("/bot"):
             return self.telegram(d, yol.rsplit("/", 1)[1], govde)
-        if yol.startswith(("/v27.0/", "/refresh_access_token")):
+        if yol.startswith("/v27.0/"):
             return self.instagram(d, yol, govde)
         if yol.startswith("/api/deals"):
             return self.yanit({"items": [u for u in d.urunler if u["productId"] not in d.zamlanan]})
@@ -75,10 +75,14 @@ class Sahte(BaseHTTPRequestHandler):
         return self.yanit({"ok": True, "result": [] if yontem == "sendMediaGroup" else {"message_id": d.sira}})
 
     def instagram(self, d, yol, govde):
-        if yol.startswith("/refresh_access_token"):
-            return self.yanit(*d.yenileme)
         if self.headers["Authorization"] != f"Bearer {d.beklenen_anahtar}":
-            return self.yanit({"error": {"message": "Invalid OAuth access token", "code": 190}}, 401)
+            return self.yanit({"error": {"message": f"Malformed access token {ANAHTAR}", "code": 190}}, 401)
+        if "/17/content_publishing_limit?" in yol or "/16/content_publishing_limit?" in yol:
+            return self.yanit(*d.izin)
+        if "/me/assigned_instagram_accounts?" in yol:
+            return self.yanit({"data": d.hesaplar})
+        if "/debug_token?" in yol:
+            return self.yanit({"data": {"expires_at": d.bitis}} if d.bitis is not None else {"data": {}})
         if yol.endswith("/media") and self.command == "POST":
             if d.red:
                 return self.yanit({"error": {"message": "x", "code": 9004, "error_subcode": 2207052, "error_user_msg": "Görsel alınamadı"}}, 400)
@@ -95,7 +99,7 @@ class Sahte(BaseHTTPRequestHandler):
             return self.yanit({"data": [{"id": "medya1"}]})
         if "permalink" in yol:
             return self.yanit({"permalink": "https://www.instagram.com/p/deneme/"})
-        return self.yanit({"data": [{"user_id": "17", "username": "deneme.hesap", "account_type": "BUSINESS"}]})
+        return self.yanit({"error": {"message": "bilinmeyen adres", "code": 100}}, 400)
 
 
 def urun(no, marka, tur, yuzde, bayi=None, ad="Deneme Ürünü 500 Gr", boy="500 Gr"):
@@ -128,7 +132,7 @@ class BotTesti(unittest.TestCase):
             k.mkdir(parents=True)
         self.d = SUNUCU.dunya = mock.Mock(
             istekler=[], basislar=[], yayinlanan=[], zamlanan=set(), sira=100, red=False, cevapsiz=False, telegram_yok=False, beklenen_anahtar=ANAHTAR,
-            okundu=dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), yenileme=({"access_token": "YENI", "expires_in": 5184000}, 200),
+            okundu=dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), izin=({"data": [{"quota_usage": 0}]}, 200), hesaplar=[{"id": "17", "username": "deneme.hesap"}], bitis=0,
             urunler=[urun(1, "Alfa", "kreatin", 50), urun(2, "Beta", "vitamin", 40), urun(3, "Gama", "protein-tozu", 30), urun(4, "Delta", "amino-asitler", 20, "protein7.com"),
                      urun(5, "Epsilon", "pre-workout", 15), urun(6, "Zeta", "kilo-hacim", 14), urun(7, "Eta", "kreatin", 12), urun(8, "Teta", "protein-tozu", 11)])
         self.anahtar_yaz()
@@ -141,12 +145,11 @@ class BotTesti(unittest.TestCase):
     def tearDown(self):
         """Hiçbir akış anahtarları günlüğe ya da mesaja yazmamalı."""
         yazilan = self.cikti.getvalue() + json.dumps([i[2] for i in self.d.istekler])
-        for sir in (ANAHTAR, "YENI", BOT.split(":")[1]):
+        for sir in (ANAHTAR, BOT.split(":")[1]):
             self.assertNotIn(sir, yazilan)
 
-    def anahtar_yaz(self, yas=0):
-        an = bot.simdi() - dt.timedelta(days=yas)
-        bot.yaz("instagram.json", {"anahtar": ANAHTAR, "hesap": "17", "ad": "deneme.hesap", "alindi": an.isoformat(), "bitis": (an + dt.timedelta(days=60)).isoformat()})
+    def anahtar_yaz(self):
+        bot.yaz("instagram.json", {"anahtar": ANAHTAR, "hesap": "17", "ad": "deneme.hesap"})
 
     def bas(self, veri, kim=42):
         self.d.basislar.append({"update_id": 900 + len(self.d.basislar), "callback_query": {"id": "c", "from": {"id": kim}, "data": f"{veri}|{afis.bugun()}"}})
@@ -315,23 +318,21 @@ class BotTesti(unittest.TestCase):
         bot.eskileri_sil(gun)
         self.assertEqual(sorted([sitede, yeni]), sorted(k.name for k in YAYIN.iterdir() if k.is_dir()))
 
-    def test_anahtar_her_hafta_yenilenir(self):
-        self.anahtar_yaz(yas=8)
-        self.d.beklenen_anahtar = "YENI"
-        bot.hazirla(0)
-        self.assertEqual("YENI", bot.oku("instagram.json")["anahtar"])
-        bot.paylas()
-        self.assertEqual("paylasildi", self.durum()["asama"])
+    def test_gecmeyen_anahtar_sabah_soylenir(self):
+        for bozan in ({"beklenen_anahtar": "BASKA"}, {"izin": ({"error": {"message": "izin yok", "code": 10}}, 403)}):
+            with mock.patch.multiple(self.d, **bozan):
+                bot.hazirla(0)
+                self.assertIn("anahtarı artık geçmiyor", self.mesajlar()[-1])
+                self.assertFalse(self.durum()["otomatik"])
+                bot.paylas()
+            self.assertEqual([], self.kaplar())
 
-    def test_yenilenemeyen_anahtar_uyari_verir(self):
-        self.anahtar_yaz(yas=50)
-        self.d.yenileme = ({"error": {"message": "x", "code": 190}}, 400)
-        bot.hazirla(0)
-        self.assertRegex(self.mesajlar()[-1], r"yenilenemedi, (9|10) gün sonra")
-        self.anahtar_yaz(yas=61)
-        bot.hazirla(0)
-        self.assertIn("süresi dolmuş", self.mesajlar()[-1])
-        self.assertFalse(self.durum()["otomatik"])
+    def test_metanin_anlik_sorunu_anahtari_bozuk_saydirmaz(self):
+        for izin in (({"error": {"message": "x", "code": 2}}, 400), ({}, 503)):
+            self.d.izin = izin
+            bot.hazirla(0)
+            self.assertIn("12.00'de", self.mesajlar()[-1])
+            self.assertTrue(self.durum()["otomatik"])
 
     def test_yeterli_urun_yoksa_soyler(self):
         self.d.zamlanan = set(range(3, 9))
@@ -340,14 +341,28 @@ class BotTesti(unittest.TestCase):
         bot.paylas()
         self.assertEqual([], self.kaplar())
 
-    def test_anahtar_komutu(self):
+    def anahtar_komutu(self, *cevaplar):
+        with mock.patch.object(bot.getpass, "getpass", return_value=f" {ANAHTAR} "), mock.patch("builtins.input", side_effect=cevaplar):
+            bot.anahtar()
+
+    def test_kabul_edilmeyen_anahtar_kaydedilmez(self):
         (VERI / "instagram.json").unlink()
-        with mock.patch.object(bot.getpass, "getpass", return_value=f" {ANAHTAR} "), mock.patch("builtins.input", return_value="h"), self.assertRaises(SystemExit):
-            bot.anahtar()
-        self.assertFalse((VERI / "instagram.json").exists())
-        with mock.patch.object(bot.getpass, "getpass", return_value=f" {ANAHTAR} "), mock.patch("builtins.input", return_value="e"):
-            bot.anahtar()
-        self.assertEqual("17", bot.oku("instagram.json")["hesap"])
+        for cevaplar, ayar, beklenen in ((["h"], {"bitis": 0}, "Kaydedilmedi."), ([], {"hesaplar": []}, "hiçbir Instagram hesabını"),
+                                         ([], {"izin": ({"error": {"message": "izin yok", "code": 10}}, 403)}, "izin yok"), ([], {"beklenen_anahtar": "BASKA"}, "Malformed")):
+            with mock.patch.multiple(self.d, **ayar), self.assertRaises(SystemExit) as cikis:
+                self.anahtar_komutu(*cevaplar)
+            self.assertIn(beklenen, str(cikis.exception))
+            self.assertNotIn(ANAHTAR, str(cikis.exception))
+            self.assertFalse((VERI / "instagram.json").exists())
+
+    def test_anahtar_dogru_hesapla_kaydedilir(self):
+        self.d.hesaplar.insert(0, {"id": "16", "username": "kisisel.hesap"})
+        for bitis, sure in ((0, "dolmuyor"), (1803859200, "01.03.2027 tarihinde doluyor"), (None, "okunamadı")):
+            self.d.bitis = bitis
+            self.anahtar_komutu("h", "e")
+            kayit = bot.oku("instagram.json")
+            self.assertEqual(("17", "deneme.hesap", ANAHTAR), (kayit["hesap"], kayit["ad"], kayit["anahtar"]))
+            self.assertIn(f"@deneme.hesap. Anahtarın süresi {sure}.", self.mesajlar()[-1])
         if os.name == "posix":
             self.assertEqual(0o600, (VERI / "instagram.json").stat().st_mode & 0o777)
 
