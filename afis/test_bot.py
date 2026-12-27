@@ -81,8 +81,6 @@ class Sahte(BaseHTTPRequestHandler):
             return self.yanit(*d.izin)
         if "/me/assigned_instagram_accounts?" in yol:
             return self.yanit({"data": d.hesaplar})
-        if "/debug_token?" in yol:
-            return self.yanit({"data": {"expires_at": d.bitis}} if d.bitis is not None else {"data": {}})
         if yol.endswith("/media") and self.command == "POST":
             if d.red:
                 return self.yanit({"error": {"message": "x", "code": 9004, "error_subcode": 2207052, "error_user_msg": "Görsel alınamadı"}}, 400)
@@ -132,7 +130,7 @@ class BotTesti(unittest.TestCase):
             k.mkdir(parents=True)
         self.d = SUNUCU.dunya = mock.Mock(
             istekler=[], basislar=[], yayinlanan=[], zamlanan=set(), sira=100, red=False, cevapsiz=False, telegram_yok=False, beklenen_anahtar=ANAHTAR,
-            okundu=dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), izin=({"data": [{"quota_usage": 0}]}, 200), hesaplar=[{"id": "17", "username": "deneme.hesap"}], bitis=0,
+            okundu=dt.datetime(2026, 1, 1, tzinfo=dt.timezone.utc), izin=({"data": [{"quota_usage": 0}]}, 200), hesaplar=[{"id": "17", "username": "deneme.hesap"}],
             urunler=[urun(1, "Alfa", "kreatin", 50), urun(2, "Beta", "vitamin", 40), urun(3, "Gama", "protein-tozu", 30), urun(4, "Delta", "amino-asitler", 20, "protein7.com"),
                      urun(5, "Epsilon", "pre-workout", 15), urun(6, "Zeta", "kilo-hacim", 14), urun(7, "Eta", "kreatin", 12), urun(8, "Teta", "protein-tozu", 11)])
         self.anahtar_yaz()
@@ -347,7 +345,7 @@ class BotTesti(unittest.TestCase):
 
     def test_kabul_edilmeyen_anahtar_kaydedilmez(self):
         (VERI / "instagram.json").unlink()
-        for cevaplar, ayar, beklenen in ((["h"], {"bitis": 0}, "Kaydedilmedi."), ([], {"hesaplar": []}, "hiçbir Instagram hesabını"),
+        for cevaplar, ayar, beklenen in ((["h"], {"red": False}, "Kaydedilmedi."), ([], {"hesaplar": []}, "hiçbir Instagram hesabını"),
                                          ([], {"izin": ({"error": {"message": "izin yok", "code": 10}}, 403)}, "izin yok"), ([], {"beklenen_anahtar": "BASKA"}, "Malformed")):
             with mock.patch.multiple(self.d, **ayar), self.assertRaises(SystemExit) as cikis:
                 self.anahtar_komutu(*cevaplar)
@@ -357,12 +355,11 @@ class BotTesti(unittest.TestCase):
 
     def test_anahtar_dogru_hesapla_kaydedilir(self):
         self.d.hesaplar.insert(0, {"id": "16", "username": "kisisel.hesap"})
-        for bitis, sure in ((0, "dolmuyor"), (1803859200, "01.03.2027 tarihinde doluyor"), (None, "okunamadı")):
-            self.d.bitis = bitis
-            self.anahtar_komutu("h", "e")
-            kayit = bot.oku("instagram.json")
-            self.assertEqual(("17", "deneme.hesap", ANAHTAR), (kayit["hesap"], kayit["ad"], kayit["anahtar"]))
-            self.assertIn(f"@deneme.hesap. Anahtarın süresi {sure}.", self.mesajlar()[-1])
+        self.anahtar_komutu("h", "e")
+        kayit = bot.oku("instagram.json")
+        self.assertEqual(("17", "deneme.hesap", ANAHTAR), (kayit["hesap"], kayit["ad"], kayit["anahtar"]))
+        self.assertIn("Instagram bağlandı: @deneme.hesap.", self.mesajlar()[-1])
+        self.assertNotIn(ANAHTAR, "".join(self.mesajlar()))
         if os.name == "posix":
             self.assertEqual(0o600, (VERI / "instagram.json").stat().st_mode & 0o777)
 

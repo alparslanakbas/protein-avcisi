@@ -418,15 +418,11 @@ def anahtar():
             sys.exit("Kaydedilmedi." if hesaplar else "Kaydedilmedi: bu anahtar hiçbir Instagram hesabını açmıyor.")
     except BotHatasi as e:
         sys.exit(f"Instagram bu anahtarı kabul etmedi, bir şey kaydedilmedi: {e}")
-    try:
-        bitis = instagram(kayit, "GET", "debug_token", input_token=kayit["anahtar"])["data"]["expires_at"]
-        sure = f"{dt.datetime.fromtimestamp(bitis, dt.timezone.utc):%d.%m.%Y} tarihinde doluyor" if bitis else "dolmuyor"
-    except (BotHatasi, KeyError):
-        sure = "okunamadı"
-    kayit.update(alindi=simdi().isoformat(), sure=sure)
+    # Süresi okunmuyor: Meta debug_token'da bu anahtarı kabul etmiyor (400/100). Süresiz olduğu giriş ayarında yazıyor, her salı deneniyor.
+    kayit["alindi"] = simdi().isoformat()
     yaz("instagram.json", kayit)
-    print(f"Kaydedildi. Anahtarın süresi {sure}. Bir sonraki salı ilk paylaşımı bot yapacak.")
-    yolla(f"Instagram bağlandı: @{kayit['ad']}. Anahtarın süresi {sure}. Salı günü afişi 10.00'da buraya yollayıp 12.00'de paylaşacağım.")
+    print("Kaydedildi. Bir sonraki salı ilk paylaşımı bot yapacak.")
+    yolla(f"Instagram bağlandı: @{kayit['ad']}. Salı günü afişi 10.00'da buraya yollayıp 12.00'de paylaşacağım. Anahtar geçmez olursa o sabah yazarım.")
 
 
 def main():
