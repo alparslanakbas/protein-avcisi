@@ -5,12 +5,11 @@ export type CookieConsentStatus = 'accepted' | 'rejected' | null;
 
 const STORAGE_KEY = 'cookie-consent';
 
-// Şu an sitede reklam/analitik çerezi yok, bu yüzden bu tercihin henüz
-// gerçekte hiçbir şeyi engellemesi/izin vermesi gerekmiyor — AdSense/
-// Analytics eklenmeden ÖNCE altyapı hazır olsun diye kuruldu (bkz.
-// CLAUDE.md). İleride bir script eklenirse yükleme kararı
-// `status() === 'accepted'` kontrolüne bağlanacak, banner'a hiç
-// dokunulmayacak.
+// Bu tercih henüz hiçbir şeyi durdurmuyor: AdSense betiği (adsense-script.ts)
+// sunucunun HTML'inde geliyor, Google'a bağlanıp bir deneme çerezi koyuyor
+// (27 Aralık 2026'da ölçüldü; politika sayfaları da böyle yazıyor). AdSense
+// incelemesi bitince betiğin yüklenmesi `status() === 'accepted'` koşuluna
+// bağlanacak; inceleme sürerken kod sayfadan kalkarsa başvuru reddedilebilir.
 @Injectable({ providedIn: 'root' })
 export class CookieConsentService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));

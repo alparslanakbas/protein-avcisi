@@ -179,7 +179,8 @@
   list-style: disc;
 }
 
-.pa-privacy-section ul + p {
+.pa-privacy-section ul + p,
+.pa-privacy-section p + p {
   margin-top: 15px;
 }
 
