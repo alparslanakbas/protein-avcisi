@@ -500,11 +500,8 @@ export class DealsList implements OnInit {
       if (search !== this.searchQuery()) {
         this.searchQuery.set(search);
         needsLoad = true;
-        // Dışarıdan arama ile gelindiğinde "Tümü" sekmesine geçiyoruz.
-        // Varsayılan sekme mağaza kampanyaları; aranan ürünün o an bir
-        // kampanyası yoksa (ör. magnezyum) kişi sonuç varken boş ekran
-        // görürdü. Kullanıcının kendi seçtiği sekme korunuyor: bu satır
-        // yalnızca URL'den yeni bir arama geldiğinde çalışıyor.
+        // Dışarıdan arama ile gelindiğinde "Tümü" sekmesine geçiyoruz: varsayılan sekme mağaza kampanyaları, aranan
+        // ürünün o an kampanyası yoksa (ör. magnezyum) kişi sonuç varken boş ekran görürdü. Bu sayfanın kendi kutusu: onSearchChange.
         if (search) this.viewMode.set('all');
       }
 
@@ -667,6 +664,8 @@ export class DealsList implements OnInit {
   }
 
   protected onSearchChange(value: string): void {
+    // Arama başlarken varsayılan sekmeden çıkılıyor; aramadan sonra seçilen sekme korunuyor. Üç ayda boş dönen 36 aramanın 21'i oradaydı.
+    if (value.trim() && !this.searchQuery().trim() && this.viewMode() === DEFAULT_VIEW_MODE) this.viewMode.set('all');
     this.searchQuery.set(value);
     if (this.searchDebounceHandle) clearTimeout(this.searchDebounceHandle);
     this.searchDebounceHandle = setTimeout(() => {
@@ -767,13 +766,14 @@ export class DealsList implements OnInit {
     this.syncUrlState(1, false);
   }
 
-  protected clearFilters(): void {
+  protected clearFilters(aramaKalsin = false): void {
     this.selectedBrands.set(new Set());
     this.selectedSellers.set(new Set());
     this.selectedCategories.set(new Set());
     this.priceMin.set(null);
     this.priceMax.set(null);
-    this.searchQuery.set('');
+    if (aramaKalsin) this.viewMode.set('all');
+    else this.searchQuery.set('');
     // Sıralama teknik olarak bir filtre değil (hasActiveFilters'a da dahil
     // değil), ama kullanıcı "temizle" dediğinde listenin tümüyle varsayılan
     // görünüme dönmesini bekliyor — sıralama kutusu eski seçimde kalırsa
