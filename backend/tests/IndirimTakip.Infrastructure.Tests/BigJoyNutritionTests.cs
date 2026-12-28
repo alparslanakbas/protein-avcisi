@@ -138,6 +138,32 @@ public class BigJoyNutritionTests
         Assert.Equal(32m, details.ServingSizeGrams);
     }
 
+    // Hydro Whey sayfasından (28 Aralık 2026): aynı kutunun altında 100 g proteinin amino asit dağılımı var; 19 g proteinli
+    // porsiyonun tablosuna "L-lösin 11g" diye giriyordu. Başlık miktar söylemiyorsa satırlar porsiyonun, kalıyor.
+    [Theory]
+    [InlineData("AMİNOASİT PROFİLİ (100g için)..", 6)]
+    [InlineData("AMİNO ASİT PROFİLİ (100 gr için)", 6)]
+    [InlineData("AMİNO ASİT PROFİLİ", 9)]
+    public async Task YuzGramlikAminoDagilimi_PorsiyonTablosunaGirmiyor(string baslik, int beklenen)
+    {
+        // Protein satırı tablonun sonuncusu: ondan sonraki iki </div> satırı kapatıyor, bölüm aynı kutunun içinde devam ediyor.
+        var yer = GercekSayfaParcasi.IndexOf(">24g</span>", StringComparison.Ordinal);
+        for (var i = 0; i < 2; i++)
+            yer = GercekSayfaParcasi.IndexOf("</div>", yer, StringComparison.Ordinal) + "</div>".Length;
+        var sayfa = GercekSayfaParcasi.Insert(yer, $"""
+            <div class="py-2.5"><div class="text-[11px] font-bold uppercase">{baslik}</div></div>
+            <div class="py-2.5"><div class="flex justify-between items-center"><span>L-lösin</span><span>11g</span></div></div>
+            <div class="py-2.5"><div class="flex justify-between items-center"><span>sistin</span><span>2,42g</span></div></div>
+            <div class="py-2.5"><div class="flex justify-between items-center"><span>L- Valin</span><span>5,74g</span></div></div>
+            """);
+
+        var details = await Scraper(sayfa).FetchDetailsAsync("https://www.bigjoy.com.tr/hydro-whey-476g-cikolata");
+
+        var tablo = JsonSerializer.Deserialize<Dictionary<string, string>>(details.NutritionJson!)!;
+        Assert.Equal(beklenen, tablo.Count);
+        Assert.Equal(24m, details.ProteinPerServingGrams);
+    }
+
     // Servis başı protein, "servis başı maliyet" hesabının girdisi — JSON
     // içinden okunamadığı için ayrı kolonda tutuluyor.
     [Fact]

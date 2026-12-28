@@ -54,6 +54,31 @@ public class SsnNutritionTests
         Assert.Equal(9.8m, protein);
     }
 
+    // Command Quadro Whey sayfasından (28 Aralık 2026): porsiyon tablosunun altında 100 g proteinin amino asit dağılımı var.
+    // "Alanin 4992 mg" 30 g'lık porsiyonun satırı gibi yazılıyordu; porsiyonun kendi L-Alanin'i (300 mg) kalmalı.
+    [Fact]
+    public async Task YuzGramProteininAminoDagilimi_PorsiyonTablosunaGirmiyor()
+    {
+        const string sayfa = """
+            <html><body><div class="block-content"><p>Porsiyon Büyüklüğü: 1 Ölçek / 30 g (Porsiyon adedi: 70)</p>
+            <p><strong>Enerji</strong> — 488 kj / 115 kcal<br><strong>Yağ</strong> — 0,8 g — <strong>Doymuş Yağ</strong> — 0,5 g<br>
+            <strong>Protein</strong> — 22,1 g · <strong>BCAA</strong> — 300 mg<br><strong>L-Alanin</strong> — 300 mg<br><strong>DigeZyme</strong> — 50 mg</p>
+            <p>AMİNO ASİT PROFİLİ (100 g peyniraltı suyu proteininde)</p>
+            <p>Lösin* (BCAA) — 12258 mg · Tirozin — 3204 mg · <strong>Alanin</strong> — 4992 mg · <strong>Arjinin</strong> — 2745 mg · Sistein — 1993 mg ·
+            <strong>Glisin</strong> — 1722 mg · Histidin* — 1708 mg.</p>
+            <p><strong>Tuz</strong> — 0,2 g</p></div></body></html>
+            """;
+        var scraper = new SsnScraper(new HttpClient(new SabitYanitHandler(sayfa)) { BaseAddress = new Uri("https://www.ssnsports.com.tr") });
+
+        var d = await scraper.FetchDetailsAsync("https://www.ssnsports.com.tr/x");
+
+        var tablo = JsonSerializer.Deserialize<Dictionary<string, string>>(d.NutritionJson!)!;
+        Assert.Equal(["Enerji", "Yağ", "Doymuş Yağ", "Protein", "BCAA", "L-Alanin", "DigeZyme", "Tuz"], tablo.Keys);
+        Assert.Equal("22,1 g", tablo["Protein"]);
+        Assert.Equal("300 mg", tablo["L-Alanin"]);
+        Assert.Equal(22.1m, d.ProteinPerServingGrams);
+    }
+
     private sealed class SabitYanitHandler(string html) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

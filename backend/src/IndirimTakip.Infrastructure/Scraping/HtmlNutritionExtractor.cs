@@ -72,6 +72,7 @@ internal static partial class HtmlNutritionExtractor
     /// </remarks>
     public static IEnumerable<(string Label, string Value)> FromRowElements(HtmlNode container, string rowXPath)
     {
+        var yuzluk = YuzGramAminoBasligi(container);
         foreach (var row in container.SelectNodes(rowXPath) ?? Enumerable.Empty<HtmlNode>())
         {
             var cells = row.SelectNodes("./*");
@@ -81,7 +82,7 @@ internal static partial class HtmlNutritionExtractor
             var label = HtmlEntity.DeEntitize(cells[0].InnerText).Trim();
             var value = HtmlEntity.DeEntitize(cells[^1].InnerText).Trim();
 
-            if (label.Length > 0 && value.Length > 0)
+            if (label.Length > 0 && value.Length > 0 && !(row.StreamPosition > yuzluk && AminoAsitMi(label)))
                 yield return (label, value);
         }
     }
@@ -401,11 +402,12 @@ internal static partial class HtmlNutritionExtractor
     // metin değer.
     public static IEnumerable<(string Label, string Value)> FromLabelDashValuePattern(HtmlNode container)
     {
+        var yuzluk = YuzGramAminoBasligi(container);
         foreach (var strong in container.SelectNodes(".//strong") ?? Enumerable.Empty<HtmlNode>())
         {
             // "— Şekerler" gibi alt kalem etiketlerindeki öndeki tireyi de temizliyoruz.
             var label = HtmlEntity.DeEntitize(strong.InnerText).TrimStart(' ', '—', '-').Trim();
-            if (label.Length == 0)
+            if (label.Length == 0 || (strong.StreamPosition > yuzluk && AminoAsitMi(label)))
                 continue;
 
             // <strong> etiketinden sonraki, aynı satırdaki metni (bir sonraki
@@ -418,9 +420,34 @@ internal static partial class HtmlNutritionExtractor
                 value.Append(HtmlEntity.DeEntitize(sibling.InnerText ?? sibling.OuterHtml));
             }
 
-            var valueText = value.ToString().TrimStart(' ', '—', '-', ':').Trim();
+            // Aynı satırda birden çok besin "24 g · BCAA — 5,4 g" diye ayrılıyor; ayraç değerin sonunda kalmasın.
+            var valueText = value.ToString().TrimStart(' ', '—', '-', ':').TrimEnd().TrimEnd('·').Trim();
             if (valueText.Length > 0)
                 yield return (label, valueText);
         }
     }
+
+    /// <summary>
+    /// "AMİNO ASİT PROFİLİ (100 g peyniraltı suyu proteininde)" (SSN), "AMİNOASİT PROFİLİ (100g için).." (BigJoy)
+    /// başlığının sayfadaki yeri; başlık yoksa null.
+    /// </summary>
+    /// <remarks>
+    /// Bölüm porsiyon tablosunun hemen altında ama sayılar 100 gram proteinin dağılımı: 19 g proteinli porsiyonda
+    /// "L-lösin 11 g" görünüyordu (28 Aralık 2026, 7 ürün). Miktar yazmayan "Amino Asit Profili" başlığında (Torq,
+    /// Grizzone) değerler porsiyonun, onlar tabloda kalıyor. Yalnız amino asit satırları atılıyor: başlığın altında
+    /// başka bir besin satırı varsa o yine okunuyor.
+    /// </remarks>
+    private static int? YuzGramAminoBasligi(HtmlNode container) =>
+        container.Descendants()
+            .Where(n => n.NodeType == HtmlNodeType.Text && n.ParentNode?.Name is not ("script" or "style"))
+            .FirstOrDefault(n => YuzGramAminoRegex().IsMatch(ProductAttributeParser.HarfKatla(HtmlEntity.DeEntitize(n.InnerText).Trim())))
+            ?.StreamPosition;
+
+    private static bool AminoAsitMi(string etiket) => AminoAsitRegex().IsMatch(ProductAttributeParser.HarfKatla(etiket));
+
+    [GeneratedRegex(@"^amino\s*asit profili\s*\(\s*100\s*gr?\b")]
+    private static partial Regex YuzGramAminoRegex();
+
+    [GeneratedRegex(@"^(?:l\s*-\s*)?(?:alanin|arjinin|aspartik|sistin|sistein|glutamik|glisin|histidin|izolösin|lösin|lizin|metiyonin|fenilalanin|prolin|serin|treonin|triptofan|tirozin|valin)")]
+    private static partial Regex AminoAsitRegex();
 }
