@@ -163,27 +163,18 @@
 
 # İçerik Güvenliği Politikası — ZORLAYICI.
 #
-# ÖNCE RAPOR MODUNDA yayınlandı ve gerçek tarayıcıda doğrulandıktan sonra
-# çevrildi. Bu ara adım bilinçliydi: yanlış bir CSP siteyi SESSİZCE bozar
-# (görsel gelmez, script çalışmaz, hata sayfası da çıkmaz) ve işe yaradı —
-# ilk taslak AdSense'in reklam kalitesi altyapısını kaçırmıştı.
+# Yanlış bir CSP siteyi SESSİZCE bozar (görsel gelmez, script çalışmaz, hata
+# sayfası da çıkmaz). Yeni bir dış adres eklenirse önce
+# Content-Security-Policy-Report-Only ile yayınlanıp gerçek tarayıcıda ölçülmeli.
 #
-# ÖLÇÜLEREK yazıldı (5 Eylül, canlı ana sayfa tarandı):
-#   script  : yalnızca pagead2.googlesyndication.com (AdSense)
-#   style   : fonts.googleapis.com
-#   font    : fonts.gstatic.com
-#   img     : cdn.myikas.com, cdn.shopify.com, hardlinenutrition.com,
-#             s4u.com.tr, westnutrition.com.tr, musclepump.com.tr ...
-#   satır içi: 5 Angular script'i + 3 ld+json + 2 <style>
-#
-# RAPOR MODUNDA GERÇEK TARAYICIDA ÖLÇÜLDÜ (4 sayfa tipi: ana sayfa,
-# kategori, ürün, inceleme). Çıkan ihlallerin TAMAMI AdSense'in reklam
-# kalitesi altyapısıydı ve ilk taslakta eksikti:
-#   ep1/ep2.adtrafficquality.google (connect + script + frame)
-#   www.google.com (frame)
-# Görsel, font, stil ve kendi script'lerimizde TEK İHLAL YOK — img-src'nin
-# "https:" olması ve style/font listeleri doğruymuş. Zorlayıcı modda
-# yayınlansaydı AdSense kısmen bozulacaktı; başvuru 13 Ekim'de.
+# ÖLÇÜLEREK yazıldı. 2 Ocak 2027'de AdSense kodu siteden kalktı, Google reklam
+# adresleri de buradan çıktı. Reklam kodu olmayan sayfada kalan dış bağlantılar:
+#   script  : static.cloudflareinsights.com (ziyaretçi sayımı, kenarda ekleniyor)
+#   font    : fonts.gstatic.com (stili derlemede sayfaya gömülüyor)
+# Reklam kodu geri gelirse istediği adresler: script *.googlesyndication.com,
+# *.googleadservices.com, *.doubleclick.net, *.adtrafficquality.google; connect
+# *.adtrafficquality.google; frame bunlar + www.google.com.
+# frame-src yazılmadı: default-src'ye düşüyor, yani yalnız kendi adresimiz.
 #
 # img-src NEDEN "https:" (yani her HTTPS host)? Ürün görselleri markaların
 # kendi CDN'lerinden geliyor ve o liste HER YENİ KAYNAKLA BÜYÜYOR — bugün
@@ -193,14 +184,14 @@
 #
 # script-src'de 'unsafe-inline' VAR ve bu politikayı zayıflatıyor; dürüst
 # olmak gerekirse bu CSP XSS'e karşı sıkı bir savunma DEĞİL. Angular'ın SSR
-# hidrasyon script'leri ve AdSense satır içi çalışıyor; nonce'a geçmek
+# hidrasyon script'leri satır içi çalışıyor; nonce'a geçmek
 # Angular tarafında ayrı bir iş (ngCspNonce) ve Caddy istek başına nonce
 # üretemiyor. Yine de kazanç gerçek: object/embed tamamen kapalı, base-uri
 # ve form-action kendi originimizle sınırlı, script kaynakları bilinen bir
 # listeye indi.
 (csp) {
 	header {
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.googleadservices.com https://*.doubleclick.net https://*.adtrafficquality.google https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.proteinavcisi.com.tr https://cloudflareinsights.com https://*.google-analytics.com https://*.adtrafficquality.google; frame-src https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://api.proteinavcisi.com.tr https://cloudflareinsights.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 	}
 }
 

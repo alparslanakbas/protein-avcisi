@@ -1,7 +1,6 @@
 import { DOCUMENT, isPlatformBrowser } from '@angular/common';
 import { Component, OnInit, PLATFORM_ID, computed, inject, signal } from '@angular/core';
 import { ActivatedRouteSnapshot, NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { ensureAdsenseScript } from './core/adsense-script';
 import { showFooterBrandLinks } from './core/footer-brand-links';
 import { NavigationSnapshot, routePath, shouldResetScroll } from './core/scroll-reset';
 import { filter } from 'rxjs';
@@ -14,7 +13,6 @@ import { INSTAGRAM, KANALLAR } from './core/kanallar';
 import { upsertJsonLdScript } from './core/page-meta.service';
 import { FOUNDER, SITE_NAME } from './core/site-identity';
 import { ComparisonBar } from './comparison-bar/comparison-bar';
-import { CookieConsentBanner } from './cookie-consent-banner/cookie-consent-banner';
 import { KanalDaveti } from './kanal-daveti/kanal-daveti';
 import { MobileTabBar } from './mobile-tab-bar/mobile-tab-bar';
 import { NewsletterSignup } from './newsletter-signup/newsletter-signup';
@@ -37,7 +35,7 @@ function leafComponent(snapshot: ActivatedRouteSnapshot): unknown {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, NewsletterSignup, CookieConsentBanner, MobileTabBar, ComparisonBar, UpdateBanner, KanalDaveti],
+  imports: [RouterOutlet, RouterLink, NewsletterSignup, MobileTabBar, ComparisonBar, UpdateBanner, KanalDaveti],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -59,13 +57,12 @@ export class App implements OnInit {
   protected readonly footerMarkaListesi = signal(true);
 
   /**
-   * Yönetim panelindeyiz — site kabuğu (footer, çerez bandı, karşılaştırma
-   * çubuğu, mobil sekmeler) gizleniyor.
+   * Yönetim panelindeyiz — site kabuğu (footer, karşılaştırma çubuğu, mobil
+   * sekmeler) gizleniyor.
    *
    * Panel bir ziyaretçi sayfası değil, araç ekranı: pazarlama alt bilgisi,
    * bülten formu ve marka listesi orada yalnızca yer kaplıyor ve ekranın
-   * yarısını dolduruyor. Çerez bandı da anlamsız — panelde reklam/analitik
-   * tercihi sorulacak bir ziyaretçi yok.
+   * yarısını dolduruyor.
    */
   protected readonly yonetimSayfasi = signal(false);
 
@@ -162,7 +159,6 @@ export class App implements OnInit {
       };
 
       this.footerMarkaListesi.set(showFooterBrandLinks(next.path));
-      ensureAdsenseScript(this.document, next.path);
       this.yonetimSayfasi.set(next.path === '/yonetim' || next.path.startsWith('/yonetim/'));
 
       if (this.isBrowser && shouldResetScroll(this.lastNavigation, next)) {

@@ -10,7 +10,7 @@ const TOKEN_KEY = 'favorites-token';
 
 // Hesap/login gerektirmeyen "favorilerim" listesi — ilk eklemede backend'in
 // döndürdüğü token localStorage'da tutulup sonraki isteklerde kullanılıyor
-// (ThemeService/CookieConsentService ile aynı SSR-güvenli desende).
+// (ThemeService ile aynı SSR-güvenli desende).
 @Injectable({ providedIn: 'root' })
 export class FavoritesService {
   private readonly http = inject(HttpClient);

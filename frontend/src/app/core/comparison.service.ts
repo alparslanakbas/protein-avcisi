@@ -22,8 +22,8 @@ const MAX_SLOTS = 2;
 
 // Karşılaştırma seçimi localStorage'da tutuluyor: kullanıcı ana sayfada bir
 // ürün seçip kategori sayfasına geçtiğinde seçimi kaybetmesin (kullanıcı
-// isteği: "ilk koyulan işaret saklanmalı"). ThemeService/CookieConsentService
-// ile aynı SSR-güvenli desen.
+// isteği: "ilk koyulan işaret saklanmalı"). ThemeService ile aynı SSR-güvenli
+// desen.
 @Injectable({ providedIn: 'root' })
 export class ComparisonService {
   private readonly isBrowser = isPlatformBrowser(inject(PLATFORM_ID));

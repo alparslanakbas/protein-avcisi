@@ -45,7 +45,7 @@
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--noc-divider);
-  color: #54c68b;
+  color: var(--pa-positive);
   font-size: 12px;
   font-weight: 600;
 }

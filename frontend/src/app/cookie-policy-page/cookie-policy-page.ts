@@ -16,7 +16,7 @@ export class CookiePolicyPage implements OnInit {
   ngOnInit(): void {
     this.pageMeta.set({
       title: 'Çerez Politikası | Protein Avcısı',
-      description: 'Protein Avcısı hangi çerezleri/yerel depolama teknolojilerini kullanıyor, ne zaman izin isteyeceğiz — açıkça anlatıyoruz.',
+      description: 'Protein Avcısı kendi çerezini koymuyor ve reklam göstermiyor. Tarayıcında neyin neden durduğunu ve nasıl sileceğini kısaca anlatıyoruz.',
       canonicalPath: '/cerez-politikasi',
     });
   }
