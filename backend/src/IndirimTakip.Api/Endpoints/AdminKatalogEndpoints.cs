@@ -114,7 +114,10 @@ internal static class AdminKatalogEndpoints
         // Geçici elle-ekleme endpoint'i (roadmap'teki /api/dev/ingest ile aynı desende):
         // kupon kodları scrape edilmiyor, elle doğrulanıp buradan ekleniyor. Henüz auth
         // yok — /api/dev/ingest gibi bu da site canlıya çıkmadan önce korumaya alınmalı.
-        app.MapPost("/api/dev/coupons", async (CreateCouponRequest request, CouponService coupons, CancellationToken ct) =>
+        // Kupon ve makale listeleri de bir saatlik çıktı önbelleğinde: değişiklikten
+        // sonra tazelenmezse kapatılan bir kod sitede bir saat daha "doğrulanmış"
+        // görünüyor (2 Ocak'ta süresi dolan iki kod kapatılırken görüldü).
+        app.MapPost("/api/dev/coupons", async (CreateCouponRequest request, CouponService coupons, IPublicCacheRefresher cache, CancellationToken ct) =>
         {
             if (!request.HasExactlyOneTarget)
                 return Results.BadRequest("Kupon yalnızca bir markaya veya bir satıcıya bağlanmalıdır.");
@@ -125,16 +128,24 @@ internal static class AdminKatalogEndpoints
                 return Results.BadRequest("Kupon açıklaması boş olamaz.");
 
             var result = await coupons.CreateAsync(request, ct);
-            return result is null ? Results.NotFound($"'{request.BrandName}' adında marka bulunamadı.") : Results.Ok(result);
+            if (result is null)
+                return Results.NotFound($"'{request.BrandName}' adında marka bulunamadı.");
+
+            await cache.RefreshAsync(ct);
+            return Results.Ok(result);
         }).RequireAdminKey(adminApiKey);
 
         // Süresi geçen/yanlış çıkan bir kuponu deaktive edebilmek için (Article'daki
         // PUT deseniyle aynı) — önceden sadece ekleme vardı, bir kuponu kapatmanın
         // API üzerinden hiçbir yolu yoktu.
-        app.MapPut("/api/dev/coupons/{id:int}", async (int id, UpdateCouponRequest request, CouponService coupons, CancellationToken ct) =>
+        app.MapPut("/api/dev/coupons/{id:int}", async (int id, UpdateCouponRequest request, CouponService coupons, IPublicCacheRefresher cache, CancellationToken ct) =>
         {
             var result = await coupons.UpdateAsync(id, request, ct);
-            return result is null ? Results.NotFound($"{id} numaralı kupon bulunamadı.") : Results.Ok(result);
+            if (result is null)
+                return Results.NotFound($"{id} numaralı kupon bulunamadı.");
+
+            await cache.RefreshAsync(ct);
+            return Results.Ok(result);
         }).RequireAdminKey(adminApiKey);
 
         // Kapsam dışı kalan ürünleri (ör. bir markanın feed'inde karışan giyim/
@@ -154,18 +165,26 @@ internal static class AdminKatalogEndpoints
             return Results.Ok();
         }).RequireAdminKey(adminApiKey);
 
-        app.MapPost("/api/dev/articles", async (CreateArticleRequest request, ArticleService articles, CancellationToken ct) =>
+        app.MapPost("/api/dev/articles", async (CreateArticleRequest request, ArticleService articles, IPublicCacheRefresher cache, CancellationToken ct) =>
         {
             var result = await articles.CreateAsync(request, ct);
-            return result is null ? Results.Conflict($"'{request.Slug}' slug'ı zaten kullanılıyor.") : Results.Ok(result);
+            if (result is null)
+                return Results.Conflict($"'{request.Slug}' slug'ı zaten kullanılıyor.");
+
+            await cache.RefreshAsync(ct);
+            return Results.Ok(result);
         }).RequireAdminKey(adminApiKey);
 
         // Mevcut bir yazıyı düzenlemek için (ör. derinleştirme) — kısmi güncelleme,
         // gönderilmeyen alanlar olduğu gibi kalır.
-        app.MapPut("/api/dev/articles/{slug}", async (string slug, UpdateArticleRequest request, ArticleService articles, CancellationToken ct) =>
+        app.MapPut("/api/dev/articles/{slug}", async (string slug, UpdateArticleRequest request, ArticleService articles, IPublicCacheRefresher cache, CancellationToken ct) =>
         {
             var result = await articles.UpdateAsync(slug, request, ct);
-            return result is null ? Results.NotFound($"'{slug}' slug'ıyla yazı bulunamadı.") : Results.Ok(result);
+            if (result is null)
+                return Results.NotFound($"'{slug}' slug'ıyla yazı bulunamadı.");
+
+            await cache.RefreshAsync(ct);
+            return Results.Ok(result);
         }).RequireAdminKey(adminApiKey);
 
         // Asıl tamamlama artık DescriptionBackfillBackgroundService ile haftada bir
