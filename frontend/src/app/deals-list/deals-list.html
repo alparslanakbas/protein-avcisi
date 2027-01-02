@@ -185,7 +185,7 @@
             <button type="button" class="rounded-[7px] px-2.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm" [class]="viewMode() === 'store' ? 'bg-[var(--noc-accent)] text-[var(--noc-on-accent)]' : 'text-[var(--noc-neutral-600)] hover:text-[var(--noc-text)]'" (click)="setViewMode('store')">Mağaza kampanyaları</button>
             <button type="button" class="rounded-[7px] px-2.5 py-2 text-xs font-semibold sm:px-4 sm:text-sm" [class]="viewMode() === 'all' ? 'bg-[var(--noc-accent)] text-[var(--noc-on-accent)]' : 'text-[var(--noc-neutral-600)] hover:text-[var(--noc-text)]'" (click)="setViewMode('all')">Tümü</button>
           </div>
-          <p class="mt-2 text-xs text-[var(--noc-neutral-500)]">{{ viewMode() === 'deals' ? 'Kendi topladığımız fiyat geçmişiyle doğrulanan düşüşler.' : viewMode() === 'store' ? 'Markaların kendi sitesinde gösterdiği güncel kampanyalar.' : 'Takipteki tüm ürünler.' }}</p>
+          <p class="mt-2 text-xs text-[var(--noc-neutral-500)]">{{ viewMode() === 'deals' ? 'Kendi topladığımız fiyat geçmişiyle doğrulanan düşüşler.' : viewMode() === 'store' ? 'Mağazaların kendi sitesinde gösterdiği güncel kampanyalar.' : 'Takipteki tüm ürünler.' }}</p>
         </div>
 
         <div class="ml-auto flex flex-wrap items-center gap-2">
@@ -313,8 +313,8 @@
               </div>
 
               <div class="pa-product-store flex flex-col items-stretch gap-2 border-[var(--noc-divider)] sm:border-l sm:pl-5">
-                <div class="text-center text-sm font-bold">{{ deal.brandName }}</div>
-                <div class="text-center text-[11px] text-[var(--noc-neutral-500)]">Markanın resmi sitesi</div>
+                <div class="truncate text-center text-sm font-bold" [title]="deal.seller ?? deal.brandName">{{ deal.seller ?? deal.brandName }}</div>
+                <div class="text-center text-[11px] text-[var(--noc-neutral-500)]">{{ deal.seller ? 'Bayi' : 'Markanın resmi sitesi' }}</div>
                 <a [href]="goToStoreUrl(deal)" (click)="magazaTiklamasi(deal.productId)" (auxclick)="$event.button === 1 && magazaTiklamasi(deal.productId)" target="_blank" rel="nofollow sponsored noopener" class="pa-primary-button h-11 px-4 text-sm">Mağazaya git<i class="ph ph-arrow-square-out ml-2 text-base" aria-hidden="true"></i></a>
                 <button type="button" class="pa-secondary-button h-9 gap-2 text-xs" [disabled]="comparison.isFull() && !comparison.isSelected(deal.productId)" (click)="comparison.toggle(deal)"><i [class]="comparison.isSelected(deal.productId) ? 'ph-fill ph-check-circle' : 'ph ph-scales'" aria-hidden="true"></i>{{ comparison.isSelected(deal.productId) ? 'Eklendi' : 'Karşılaştır' }}</button>
               </div>

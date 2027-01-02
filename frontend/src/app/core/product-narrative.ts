@@ -74,11 +74,11 @@ function priceParagraph(deal: Deal, discountEventCount?: number): string {
     );
   }
 
-  // Markanın kendi "eski fiyat" etiketi bizim ölçümümüzden ayrı tutuluyor:
+  // Mağazanın kendi "eski fiyat" etiketi bizim ölçümümüzden ayrı tutuluyor:
   // sitenin bütün değer önerisi bu ayrımın üstüne kurulu.
   if (deal.storeOldPrice !== null && deal.storeDiscountPercent !== null) {
     sentences.push(
-      `${deal.brandName} kendi sitesinde eski fiyatı ${price(deal.storeOldPrice)} olarak gösteriyor (%${formatPercent(deal.storeDiscountPercent ?? 0)} indirim); bu markanın beyanı, bizim doğruladığımız düşüş yukarıdaki referansa dayanıyor.`,
+      `${deal.seller ?? deal.brandName} kendi sitesinde eski fiyatı ${price(deal.storeOldPrice)} olarak gösteriyor (%${formatPercent(deal.storeDiscountPercent ?? 0)} indirim); bu mağazanın beyanı, bizim doğruladığımız düşüş yukarıdaki referansa dayanıyor.`,
     );
   }
 
@@ -94,7 +94,7 @@ function economicsParagraph(deal: Deal): string | null {
   const sentences: string[] = [];
   const source =
     deal.servingsPerPackage !== null
-      ? `${deal.brandName} paketten ${Math.round(servings)} servis çıktığını belirtiyor`
+      ? `Paketten ${Math.round(servings)} servis çıktığı belirtiliyor`
       : `${deal.size} paket ve ${formatAmount(deal.servingSizeGrams!)} g porsiyona göre paketten yaklaşık ${Math.round(servings)} servis çıkıyor`;
   sentences.push(`${source}, yani servis başına ${price(perServing)} düşüyor.`);
 
@@ -114,15 +114,15 @@ function economicsParagraph(deal: Deal): string | null {
   return sentences.join(' ');
 }
 
-/** Markanın kendi müşteri puanı — bizim değerlendirmemiz olmadığı açıkça yazılı. */
+/** Mağazanın kendi müşteri puanı — bizim değerlendirmemiz olmadığı açıkça yazılı. */
 function ratingParagraph(deal: Deal): string | null {
   if (deal.ratingValue === null || deal.ratingCount === null) return null;
   // Uzun bir sorumluluk cümlesi her üründe birebir tekrarlanıyordu ve
   // sayfaları birbirine benzetiyordu; açıklamanın tamamı zaten
   // /nasil-calisiyoruz sayfasında. Burada yalnızca kaynağı belirtiyoruz.
   return (
-    `${deal.brandName} kendi sitesinde bu ürüne ${deal.ratingCount} değerlendirme ile ` +
-    `5 üzerinden ${ratingFormatter.format(deal.ratingValue)} ortalama veriyor (markanın müşteri puanı, bizim değil).`
+    `${deal.seller ?? deal.brandName} kendi sitesinde bu ürüne ${deal.ratingCount} değerlendirme ile ` +
+    `5 üzerinden ${ratingFormatter.format(deal.ratingValue)} ortalama veriyor (mağazanın müşteri puanı, bizim değil).`
   );
 }
 

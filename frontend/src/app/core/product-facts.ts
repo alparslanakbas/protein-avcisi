@@ -139,20 +139,25 @@ export function buildProductFacts(deal: Deal, discountEventCount?: number): Prod
     });
   }
 
-  // Markanın kendi sitesindeki müşteri puanı. Bizim ölçümümüz değil, bu
-  // yüzden etiketi markanın adıyla başlıyor — hemen aşağıdaki mağaza
-  // indirimi satırıyla aynı "markanın beyanı" grubunda.
+  // Puanı, eski fiyatı ve stoğu gösteren yer SATICININ mağazası. Bayi ürünlerinde
+  // marka ile satıcı farklı: "BigJoy sitesinde tükenmişti" demek yanlış olurdu, ürün
+  // protein7'de tükenmiş olabilir ama BigJoy'un kendi sitesinde durabilir.
+  const magaza = deal.seller ?? deal.brandName;
+
+  // Mağazanın kendi sitesindeki müşteri puanı. Bizim ölçümümüz değil, bu
+  // yüzden etiketi mağazanın adıyla başlıyor — hemen aşağıdaki mağaza
+  // indirimi satırıyla aynı "mağazanın beyanı" grubunda.
   if (deal.ratingValue !== null && deal.ratingCount !== null) {
     facts.push({
-      label: `${deal.brandName} sitesindeki müşteri puanı`,
+      label: `${magaza} sitesindeki müşteri puanı`,
       value: `5 üzerinden ${ratingFormatter.format(deal.ratingValue)} (${deal.ratingCount} değerlendirme)`,
     });
   }
 
   if (deal.storeOldPrice !== null && deal.storeDiscountPercent !== null) {
     facts.push({
-      label: `${deal.brandName} kendi sitesinde ne diyor`,
-      value: `Eski fiyat ${formatPrice(deal.storeOldPrice)}, %${formatPercent(deal.storeDiscountPercent ?? 0)} indirim (markanın beyanı, bizim doğrulamamız değil)`,
+      label: `${magaza} kendi sitesinde ne diyor`,
+      value: `Eski fiyat ${formatPrice(deal.storeOldPrice)}, %${formatPercent(deal.storeDiscountPercent ?? 0)} indirim (mağazanın beyanı, bizim doğrulamamız değil)`,
     });
   }
 
@@ -178,10 +183,6 @@ export function buildProductFacts(deal: Deal, discountEventCount?: number): Prod
   // kalsın diye taranmaya devam ediyor — ama kullanıcı boşuna mağazaya
   // gitmesin diye burada açıkça söyleniyor.
   if (deal.inStock === false) {
-    // Tükenen yer SATICININ mağazası. Bayi ürünlerinde marka ile satıcı
-    // farklı: "BigJoy sitesinde tükenmişti" demek yanlış olurdu, ürün
-    // protein7'de tükenmiş olabilir ama BigJoy'un kendi sitesinde durabilir.
-    const magaza = deal.seller ?? deal.brandName;
     facts.push({
       label: 'Stok durumu',
       value: `Son kontrolümüzde ${magaza} sitesinde tükenmişti. Fiyatını izlemeye devam ediyoruz.`,

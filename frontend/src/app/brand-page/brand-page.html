@@ -31,7 +31,7 @@
             } @else {
               <h1 class="text-[38px] font-medium tracking-[-0.03em] sm:text-[42px]">{{ brandName() }} {{ fixedCategoryLabel() }} Fiyatları</h1>
               <p class="mt-2 max-w-2xl text-[15px] text-[var(--noc-neutral-300)]">
-                {{ brandName() }} markasının {{ totalCount() }} {{ fixedCategoryLabel().toLowerCase() }} ürünü, günde 4 kez
+                {{ brandName() }} markasının {{ totalCount() }} {{ fixedCategoryLabel().toLowerCase() }} ürünü, her gün
                 taranan güncel fiyatlarıyla. İndirim etiketleri markanın beyanına değil, kendi topladığımız gerçek fiyat
                 geçmişine dayanıyor.
               </p>
@@ -40,14 +40,14 @@
             @if (bayiGorunumu()) {
               <h1 class="text-[38px] font-medium tracking-[-0.03em] sm:text-[42px]">{{ brandName() }} Bayi Fiyatları</h1>
               <p class="mt-2 max-w-2xl text-[15px] text-[var(--noc-neutral-300)]">
-                {{ brandName() }} ürünlerini satan bayilerdeki {{ totalCount() }} kayıt, günde 4 kez taranan güncel
+                {{ brandName() }} ürünlerini satan bayilerdeki {{ totalCount() }} kayıt, her gün taranan güncel
                 fiyatlarıyla. Markanın kendi sitesindeki fiyatlar için
                 <a [routerLink]="[]" [queryParams]="{ satici: null, page: null }" queryParamsHandling="merge" class="text-[var(--noc-accent)] hover:underline">marka sayfasına</a> bak.
               </p>
             } @else {
               <h1 class="text-[38px] font-medium tracking-[-0.03em] sm:text-[42px]">{{ brandName() }} İndirim Kodu ve Kampanyaları</h1>
               <p class="mt-2 max-w-2xl text-[15px] text-[var(--noc-neutral-300)]">
-                {{ totalCount() }} ürün, günde 4 kez taranıyor. {{ brandName() }} markasının fiyatlarını düzenli olarak
+                {{ totalCount() }} ürün, her gün taranıyor. {{ brandName() }} markasının fiyatlarını düzenli olarak
                 takip ediyoruz — markanın beyanına değil, kendi topladığımız gerçek fiyat geçmişine dayanan indirimler.
               </p>
             }

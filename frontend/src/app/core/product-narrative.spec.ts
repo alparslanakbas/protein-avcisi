@@ -84,6 +84,43 @@ describe('buildProductNarrative — bulunamayan bilgi', () => {
   });
 });
 
+describe('buildProductNarrative — sözün sahibi', () => {
+  // Eski fiyatı ve puanı gösteren yer ürünün satıldığı mağaza; bayi ürününde markanın adı yazıyordu (2 Ocak 2027).
+  const anlat = (ustuneYaz: Partial<Deal>) =>
+    buildProductNarrative({
+      brandName: 'SSN',
+      productName: 'Test',
+      currentPrice: 100,
+      referencePrice: 100,
+      servingSizeGrams: null,
+      servingsPerPackage: 30,
+      proteinPerServingGrams: null,
+      storeOldPrice: 150,
+      storeDiscountPercent: 33,
+      ratingValue: 4.5,
+      ratingCount: 10,
+      nutritionJson: null,
+      scrapedAt: new Date().toISOString(),
+      ...ustuneYaz,
+    } as Deal).join(' ');
+
+  it('bayi ürününde bayiyi, markanın kendi ürününde markayı söylüyor', () => {
+    const bayide = anlat({ seller: 'proteinim.com' });
+    expect(bayide).toContain('proteinim.com kendi sitesinde eski fiyatı');
+    expect(bayide).toContain('proteinim.com kendi sitesinde bu ürüne');
+    expect(bayide).not.toContain('SSN kendi sitesinde');
+
+    const kendinde = anlat({ seller: null });
+    expect(kendinde).toContain('SSN kendi sitesinde eski fiyatı');
+    expect(kendinde).toContain('SSN kendi sitesinde bu ürüne');
+  });
+
+  it('paketteki servis sayısını markaya söyletmiyor, sayı bayiden ya da araştırmadan da gelebiliyor', () => {
+    expect(anlat({})).toContain('Paketten 30 servis çıktığı belirtiliyor, yani servis başına');
+    expect(anlat({})).not.toContain('SSN paketten');
+  });
+});
+
 describe('buildProductNarrative — besin cümlesinin ölçüsü', () => {
   // ProteinOcean Pea Protein'in canlıdaki kaydı: porsiyon 25 g, tablo 100 g için. Cümle "25 g porsiyonda protein
   // 80 g" diyordu (25 Aralık 2026).

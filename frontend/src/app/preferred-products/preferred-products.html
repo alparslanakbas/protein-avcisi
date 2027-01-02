@@ -54,11 +54,11 @@
             <small>{{ product.brandName }}</small>
             <strong>{{ displayName(product.productName) }}</strong>
             @if (product.ratingValue !== null && product.ratingCount !== null) {
-              <!-- Markanın kendi sitesindeki müşteri puanı — bizim
+              <!-- Mağazanın kendi sitesindeki müşteri puanı — bizim
                    değerlendirmemiz değil, başlıkta da böyle belirtiliyor. -->
               <span
                 class="pa-preferred-rating"
-                [title]="product.brandName + ' sitesindeki müşteri puanı: 5 üzerinden ' + (product.ratingValue | number: '1.1-2') + ', ' + product.ratingCount + ' değerlendirme'"
+                [title]="(product.seller ?? product.brandName) + ' sitesindeki müşteri puanı: 5 üzerinden ' + (product.ratingValue | number: '1.1-2') + ', ' + product.ratingCount + ' değerlendirme'"
               >
                 <i class="ph-fill ph-star" aria-hidden="true"></i>
                 <span>{{ product.ratingValue | number: '1.1-2' }}</span>

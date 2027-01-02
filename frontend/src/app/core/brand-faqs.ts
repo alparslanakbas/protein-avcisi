@@ -60,7 +60,7 @@ export function buildBrandCategoryFaqs(input: BrandCategoryFaqInput): FaqItem[] 
   if (productCount) {
     faqs.push({
       question: `${brandName} markasının kaç ${lower} ürünü takip ediliyor?`,
-      answer: `Şu anda ${brandName} kataloğundan ${productCount} ${lower} ürününü takip ediyoruz ve her birinin fiyatını günde dört kez kaydediyoruz. Marka kataloğundan bir ürünü kaldırdığında biz de listelemeyi bırakıyoruz, ama o ürünün birikmiş fiyat geçmişini siliyor değiliz.`,
+      answer: `Şu anda ${brandName} markasının ${productCount} ${lower} ürününü takip ediyoruz ve her birinin fiyatını her gün kaydediyoruz. Ürün satıldığı mağazadan kaldırılınca biz de listelemeyi bırakıyoruz, ama o ürünün birikmiş fiyat geçmişini siliyor değiliz.`,
     });
   }
 
@@ -74,7 +74,7 @@ export function buildBrandCategoryFaqs(input: BrandCategoryFaqInput): FaqItem[] 
   faqs.push({
     question: `Buradaki ${lower} fiyatları güncel mi?`,
     answer:
-      'Fiyatları markanın kendi sitesinden günde dört kez topluyoruz; her ürün kartında son kontrolün ne zaman yapıldığı yazıyor. Yine de nihai fiyat markanın ödeme sayfasında geçerlidir — kargo, kampanya koşulu veya sepet indirimi gibi ayrıntılar orada değişebilir.',
+      'Fiyatları ürünün satıldığı mağazanın kendi sitesinden topluyoruz: mağazaların çoğunu günde dört kez, birkaçını günde bir ya da iki kez okuyoruz ve her ürün kartında son kontrolün ne zaman yapıldığı yazıyor. Yine de nihai fiyat mağazanın ödeme sayfasında geçerlidir; kargo, kampanya koşulu veya sepet indirimi gibi ayrıntılar orada değişebilir.',
   });
 
   return faqs;
@@ -89,8 +89,8 @@ export function buildBrandFaqs(input: BrandFaqInput): FaqItem[] {
     : `Şu anda ${brandName} için doğruladığımız aktif bir indirim kodu yok. Bulamadığımızda uydurma kod listelemiyoruz: süresi geçmiş bir kodu ödeme sayfasında denemek, hiç kod olmamasından daha can sıkıcı. Kod yerine bu sayfada markanın gerçek fiyat düşüşlerini takip edebilirsin — çoğu zaman iyi zamanlanmış bir alım, kodun sağladığı indirimden daha fazlasını kazandırıyor.`;
 
   const trackingAnswer = totalProducts
-    ? `${brandName} kataloğundan ${totalProducts} ürünü günde dört kez tarıyoruz ve her taramada fiyatı kaydediyoruz. Bir ürünün fiyatı düştüğünde bunu markanın duyurmasını beklemeden görüyoruz.`
-    : `${brandName} ürünlerini günde dört kez tarıyor ve her taramada fiyatı kaydediyoruz. Bir ürünün fiyatı düştüğünde bunu markanın duyurmasını beklemeden görüyoruz.`;
+    ? `${brandName} markasının ${totalProducts} ürününü her gün tarıyoruz ve her taramada fiyatı kaydediyoruz. Bir ürünün fiyatı düştüğünde bunu markanın duyurmasını beklemeden görüyoruz.`
+    : `${brandName} ürünlerini her gün tarıyor ve her taramada fiyatı kaydediyoruz. Bir ürünün fiyatı düştüğünde bunu markanın duyurmasını beklemeden görüyoruz.`;
 
   const depthAnswer = averageDiscountPercent
     ? `Şu an ${brandName} tarafında doğruladığımız indirimlerin ortalama derinliği %${formatPercent(averageDiscountPercent)}. ${topCategoryLabel ? `Markanın bizde en çok ürünü olan kategorisi ${topCategoryLabel}.` : ''} Bu oran her taramada yeniden hesaplanıyor; sabit bir kampanya vaadi değil, o anki gerçek durum.`.trim()
@@ -109,7 +109,7 @@ export function buildBrandFaqs(input: BrandFaqInput): FaqItem[] {
     {
       question: 'Buradaki indirimler markanın kendi kampanyası mı?',
       answer:
-        '"Gerçek indirim" sekmesindeki oranlar bizim kendi topladığımız fiyat geçmişinden hesaplanıyor: ürün, indirimden önceki 30 günün en az yedi gününde ya da önceki 90 günün en az üçte birinde bugünkü fiyata ya da daha ucuza satıldıysa indirim saymıyoruz. Yani fiyatı yükseltip birkaç gün ya da bir ay sonra geri çekmek indirim üretmiyor. "Mağaza kampanyası" sekmesi ise markanın kendi sitesinde gösterdiği eski/yeni fiyat farkı — onu doğrulamıyoruz, ayrı etiketliyoruz. İkisini bilinçli olarak karıştırmıyoruz.',
+        '"Gerçek indirim" sekmesindeki oranlar bizim kendi topladığımız fiyat geçmişinden hesaplanıyor: ürün, indirimden önceki 30 günün en az yedi gününde ya da önceki 90 günün en az üçte birinde bugünkü fiyata ya da daha ucuza satıldıysa indirim saymıyoruz. Yani fiyatı yükseltip birkaç gün ya da bir ay sonra geri çekmek indirim üretmiyor. "Mağaza kampanyası" sekmesi ise mağazanın kendi sitesinde gösterdiği eski/yeni fiyat farkı — onu doğrulamıyoruz, ayrı etiketliyoruz. İkisini bilinçli olarak karıştırmıyoruz.',
     },
     {
       question: `${brandName} fiyatları ne sıklıkla güncelleniyor?`,

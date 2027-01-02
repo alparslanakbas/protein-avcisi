@@ -85,16 +85,16 @@ const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: '"İndirimdekiler" ile "Mağaza Kampanyaları" arasındaki fark nedir?',
     answer:
-      '"İndirimdekiler", bizim topladığımız gerçek fiyat geçmişine dayanır: güncel fiyatı, indirimden önce gerçekten satıldığı fiyatın altında olan ürünler burada listelenir. Önceki 30 günün en az yedi gününde ya da önceki 90 günün en az üçte birinde bu fiyata ya da daha ucuza satılmış ürün listelenmez; fiyatını yükseltip geri çeken ürün de böyle elenir. "Mağaza Kampanyaları" ise markanın kendi sitesinde beyan ettiği eski/yeni fiyat farkıdır, henüz bizim tarafımızdan doğrulanmamıştır.',
+      '"İndirimdekiler", bizim topladığımız gerçek fiyat geçmişine dayanır: güncel fiyatı, indirimden önce gerçekten satıldığı fiyatın altında olan ürünler burada listelenir. Önceki 30 günün en az yedi gününde ya da önceki 90 günün en az üçte birinde bu fiyata ya da daha ucuza satılmış ürün listelenmez; fiyatını yükseltip geri çeken ürün de böyle elenir. "Mağaza Kampanyaları" ise mağazanın kendi sitesinde beyan ettiği eski/yeni fiyat farkıdır, henüz bizim tarafımızdan doğrulanmamıştır.',
   },
   {
     question: 'Fiyatlar ne sıklıkla güncelleniyor?',
-    answer: 'Takip ettiğimiz markalar günde 4 kez otomatik olarak taranıyor, fiyat değişiklikleri buna göre güncelleniyor.',
+    answer: 'Mağazaların çoğu günde dört kez, birkaçı günde bir ya da iki kez otomatik olarak taranıyor; fiyat değişiklikleri buna göre güncelleniyor.',
   },
   {
     question: 'Ürünü Protein Avcısı üzerinden mi satın alıyorum?',
     answer:
-      'Hayır. Protein Avcısı bir satış sitesi değil, fiyat takip sitesidir. "Mağazaya Git" butonuna tıklayınca doğrudan ilgili markanın kendi sitesine yönlendirilirsin, satış işlemi orada gerçekleşir.',
+      'Hayır. Protein Avcısı bir satış sitesi değil, fiyat takip sitesidir. "Mağazaya Git" butonuna tıklayınca doğrudan markanın ya da bayinin kendi sitesine yönlendirilirsin, satış işlemi orada gerçekleşir.',
   },
   {
     question: 'Kupon kodlarını nereden buluyorsunuz?',

@@ -95,6 +95,16 @@ describe('buildProductFacts — satıcı', () => {
     expect(satir!.value).not.toContain('BigJoy');
   });
 
+  it('bayi ürününde puanı ve eski fiyatı gösteren de bayi, marka değil', () => {
+    const bayi = { seller: 'proteinim.com', brandName: 'SSN' };
+    const etiketler = buildProductFacts(
+      deal({ ...bayi, ratingValue: 4.5, ratingCount: 10, storeOldPrice: 150, storeDiscountPercent: 33 }),
+    ).map((f) => f.label);
+    expect(etiketler).toContain('proteinim.com sitesindeki müşteri puanı');
+    expect(etiketler).toContain('proteinim.com kendi sitesinde ne diyor');
+    expect(etiketler.filter((e) => e.includes('SSN'))).toEqual([]);
+  });
+
   it('satıcısı olmayan üründe tükendi mesajı markayı söyler', () => {
     const satir = stokSatiri(deal({ inStock: false, seller: null, brandName: 'HIQ' }));
     expect(satir!.value).toContain('HIQ');

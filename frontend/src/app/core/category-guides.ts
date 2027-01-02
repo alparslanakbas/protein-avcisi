@@ -70,9 +70,9 @@ export const CATEGORY_GUIDES: Partial<Record<string, CategoryGuide>> = {
             'paketten "ucuz" görünse bile porsiyon başına protein miktarı farklıysa gerçek maliyet tam tersi ' +
             'olabilir. Doğru karşılaştırma birimi servis başına protein maliyeti: paket fiyatı ÷ (paketten ' +
             'çıkan servis sayısı × servis başına protein gramı).',
-          'Protein Avcısı, markanın kendi beyan ettiği servis büyüklüğü ve porsiyon başına protein bilgisi ' +
-            'ulaşılabildiğinde bu hesabı otomatik yapıp ürün kartlarında "servis başı fiyat" olarak gösteriyor ' +
-            '— bu bilgi markanın sitesinde yoksa tahmini bir rakam üretmiyoruz, alan boş kalıyor.',
+          'Protein Avcısı, servis büyüklüğünü ve porsiyon başına protein bilgisini bulabildiği ürünlerde bu hesabı ' +
+            'otomatik yapıp ürün kartlarında "servis başı fiyat" olarak gösteriyor; bulamadığında tahmini bir rakam ' +
+            'üretmiyor, alan boş kalıyor.',
         ],
       },
       {
