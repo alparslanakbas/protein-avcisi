@@ -126,17 +126,20 @@ function ratingParagraph(deal: Deal): string | null {
   );
 }
 
-/** Neyi ölçemediğimizi de söylüyoruz — eksik veriyi sessizce gizlemiyoruz. */
+/**
+ * Neyi ölçemediğimizi de söylüyoruz — eksik veriyi sessizce gizlemiyoruz.
+ * "Marka paylaşmıyor" demiyoruz: bulamamış olmamız paylaşmadığını göstermez.
+ */
 function limitationsParagraph(deal: Deal): string | null {
   const missing: string[] = [];
   if (deal.servingSizeGrams === null && deal.servingsPerPackage === null) {
-    missing.push('porsiyon büyüklüğü');
+    missing.push('porsiyon bilgisi');
   }
   if (!deal.nutritionJson) missing.push('besin değeri tablosu');
   if (missing.length === 0) return null;
 
   return (
-    `${deal.brandName}, bu ürün için ${missing.join(' ve ')} paylaşmıyor. ` +
+    `Bu ${deal.brandName} ürünü için güvenebileceğimiz bir ${missing.join(' ve ')} bulamadık. ` +
     'Bu yüzden ilgili hesaplamaları burada göremiyorsun — tahmini bir değer üretmek yerine ' +
     'alanı boş bırakmayı tercih ediyoruz.'
   );
@@ -145,7 +148,8 @@ function limitationsParagraph(deal: Deal): string | null {
 /**
  * Besin değeri tablosundan üretilen cümle. Ürünler arasında en çok değişen
  * veri bu (her ürünün tablosu farklı satırlar taşıyor), bu yüzden sayfayı
- * ayırt etmekte en güçlü katkıyı sağlıyor.
+ * ayırt etmekte en güçlü katkıyı sağlıyor. Kaynağı "markanın etiketi" diye
+ * yazılmıyor: tabloların bir kısmı mağaza sayfalarından okunuyor.
  */
 function nutritionParagraph(deal: Deal): string | null {
   if (!deal.nutritionJson) return null;
@@ -172,9 +176,9 @@ function nutritionParagraph(deal: Deal): string | null {
   else if (deal.servingSizeGrams !== null) olcu = `${formatAmount(deal.servingSizeGrams)} g porsiyonda`;
   else if (porsiyon) olcu = `bir porsiyonda (${porsiyon})`;
   // Kaynak değerlerin ne kadarı için yazıldığını söylemiyorsa cümle de söylemiyor.
-  else return `${deal.brandName} etiketinde ${listed.join(', ')} yazıyor.${extra}`;
+  else return `Besin tablosunda ${listed.join(', ')} yazıyor.${extra}`;
 
-  return `${deal.brandName} etiketine göre ${olcu} ${listed.join(', ')} bulunuyor.${extra}`;
+  return `Besin tablosuna göre ${olcu} ${listed.join(', ')} bulunuyor.${extra}`;
 }
 
 export function buildProductNarrative(deal: Deal, discountEventCount?: number): string[] {

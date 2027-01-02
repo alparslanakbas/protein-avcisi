@@ -104,7 +104,7 @@ const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: 'Neden bazı ürünlerde "servis başı fiyat" gösterilmiyor?',
     answer:
-      'Bu bilgiyi yalnızca markanın gerçek besin değeri tablosuna ulaşabildiğimiz ürünlerde gösteriyoruz; tahmini bir rakam paylaşmıyoruz.',
+      'Bu bilgiyi yalnızca ürünün gerçek porsiyon bilgisine ulaşabildiğimizde gösteriyoruz; tahmini bir rakam paylaşmıyoruz.',
   },
 ];
 

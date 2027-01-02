@@ -23,7 +23,7 @@ function besinCumlesi(tablo: Record<string, string>, ustuneYaz: Partial<Deal> = 
     nutritionJson: JSON.stringify(tablo),
     ...ustuneYaz,
   } as Deal;
-  return buildProductNarrative(deal).find((p) => p.startsWith('TestMarka etiketin'));
+  return buildProductNarrative(deal).find((p) => p.startsWith('Besin tablosu'));
 }
 
 describe('buildProductNarrative — paket ekonomisi', () => {
@@ -54,30 +54,60 @@ describe('buildProductNarrative — paket ekonomisi', () => {
   });
 });
 
+describe('buildProductNarrative — bulunamayan bilgi', () => {
+  // "Marka paylaşmıyor" yazıyordu; bulamamış olmamız markanın paylaşmadığını göstermez (2 Ocak 2027).
+  const anlat = (ustuneYaz: Partial<Deal>) =>
+    buildProductNarrative({
+      brandName: 'TestMarka',
+      productName: 'Test',
+      currentPrice: 100,
+      referencePrice: 100,
+      servingSizeGrams: null,
+      servingsPerPackage: null,
+      proteinPerServingGrams: null,
+      ratingValue: null,
+      ratingCount: null,
+      nutritionJson: null,
+      scrapedAt: new Date().toISOString(),
+      ...ustuneYaz,
+    } as Deal).join(' ');
+
+  it('eksiği markaya yüklemiyor, bulamadığımızı söylüyor', () => {
+    const metin = anlat({});
+    expect(metin).toContain('Bu TestMarka ürünü için güvenebileceğimiz bir porsiyon bilgisi ve besin değeri tablosu bulamadık.');
+    expect(metin).not.toContain('paylaşmıyor');
+  });
+
+  it('yalnızca eksik olanı sayıyor, ikisi de varsa cümle kurmuyor', () => {
+    expect(anlat({ servingSizeGrams: 30 })).toContain('güvenebileceğimiz bir besin değeri tablosu bulamadık.');
+    expect(anlat({ servingSizeGrams: 30, nutritionJson: '{"Protein":"24 g"}' })).not.toContain('bulamadık');
+  });
+});
+
 describe('buildProductNarrative — besin cümlesinin ölçüsü', () => {
   // ProteinOcean Pea Protein'in canlıdaki kaydı: porsiyon 25 g, tablo 100 g için. Cümle "25 g porsiyonda protein
   // 80 g" diyordu (25 Aralık 2026).
   it('100 g için yazılan tabloda porsiyon bilinse de 100 grama göre diyor', () => {
     expect(
       besinCumlesi({ Değerler: '100 g başına', Enerji: '405 kcal', Protein: '80 g' }, { servingSizeGrams: 25 }),
-    ).toBe('TestMarka etiketine göre 100 g başına enerji 405 kcal, protein 80 g bulunuyor.');
+    ).toBe('Besin tablosuna göre 100 g başına enerji 405 kcal, protein 80 g bulunuyor.');
   });
 
   it('porsiyonu gram olarak bilinen üründe porsiyonu söylüyor, ölçü satırını tekrarlamıyor', () => {
     expect(
       besinCumlesi({ Porsiyon: '30 g', Enerji: '120 kcal', Protein: '24 g' }, { servingSizeGrams: 30 }),
-    ).toBe('TestMarka etiketine göre 30 g porsiyonda enerji 120 kcal, protein 24 g bulunuyor.');
+    ).toBe('Besin tablosuna göre 30 g porsiyonda enerji 120 kcal, protein 24 g bulunuyor.');
   });
 
   it('kapsülde porsiyonu etiketteki yazımıyla veriyor', () => {
     expect(besinCumlesi({ Porsiyon: '2 kapsül', Magnezyum: '200 mg' })).toBe(
-      'TestMarka etiketine göre bir porsiyonda (2 kapsül) magnezyum 200 mg bulunuyor.',
+      'Besin tablosuna göre bir porsiyonda (2 kapsül) magnezyum 200 mg bulunuyor.',
     );
   });
 
   it('kaynak ölçü vermiyorsa porsiyon iddiası kurmuyor', () => {
     expect(besinCumlesi({ Enerji: '389 kcal', Protein: '19 g' })).toBe(
-      'TestMarka etiketinde enerji 389 kcal, protein 19 g yazıyor.',
+      'Besin tablosunda enerji 389 kcal, protein 19 g yazıyor.',
     );
   });
 });

@@ -76,7 +76,7 @@
 
             <!-- Paket boyutundan ve porsiyon farkından arındırılmış iki ölçü:
                  asıl "hangisi daha iyi değer" sorusunu bunlar cevaplıyor.
-                 Marka besin değeri paylaşmıyorsa "—" kalıyor, tahmin yok. -->
+                 Besin değeri bulunamadıysa "—" kalıyor, tahmin yok. -->
             <tr class="border-b border-[var(--noc-divider)]">
               <th class="px-3 py-3 text-left text-xs font-normal text-[var(--noc-neutral-500)] sm:px-4">
                 {{ proteinReferenceGrams }} g protein maliyeti
@@ -248,8 +248,8 @@
       @if (nutritionRows().length > 0) {
         <h2 class="mt-[45px] text-[20px] font-medium">Besin Değerleri</h2>
         <p class="mt-1 text-sm text-[var(--noc-neutral-300)]">
-          Markanın kendi besin değeri tablosundan, porsiyon başına. Bir markanın vermediği satır "—" gösteriliyor,
-          tahmini bir değer değil.
+          Ürünlerin etiketinden ya da satıldığı sayfalardan okundu. İki tablo farklı ölçüye göre yazılmış olabilir
+          (porsiyon ya da 100 g). Bulamadığımız satır "—" gösteriliyor, tahmini bir değer değil.
         </p>
         <div class="mt-3 overflow-hidden rounded-[14px] bg-[var(--noc-card)] shadow-[var(--noc-shadow-sm)]">
           <table class="w-full text-sm">

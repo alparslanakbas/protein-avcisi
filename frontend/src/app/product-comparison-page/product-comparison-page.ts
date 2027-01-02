@@ -85,7 +85,7 @@ export class ProductComparisonPage implements OnInit {
 
   // Her iki ürünün besin değeri tablosunu (varsa) tek bir satır listesine
   // birleştiriyor — sıra, A ürününün kendi tablosundaki sırayı korur, B'de
-  // olup A'da olmayan satırlar sona ekleniyor. Bir markanın vermediği satır
+  // olup A'da olmayan satırlar sona ekleniyor. Bulunamayan satır
   // (JSON'da hiç yoksa) "—" gösteriyor, uydurma yok.
   protected readonly nutritionRows = computed(() => {
     const list = this.products();
