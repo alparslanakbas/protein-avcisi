@@ -600,7 +600,7 @@ export class DealsList implements OnInit {
       const alreadyLoaded = this.deals().find((d) => d.productId === id);
       if (alreadyLoaded) {
         this.selectedDeal.set(alreadyLoaded);
-        this.ensureCanonicalSlug(alreadyLoaded, slugParam);
+        this.ensureCanonicalAddress(alreadyLoaded, id, slugParam);
         return;
       }
 
@@ -608,7 +608,7 @@ export class DealsList implements OnInit {
       this.dealsService.getProductById(id).subscribe({
         next: (deal) => {
           this.selectedDeal.set(deal);
-          this.ensureCanonicalSlug(deal, slugParam);
+          this.ensureCanonicalAddress(deal, id, slugParam);
         },
         error: (err: HttpErrorResponse) => {
           if (err.status === 404) {
@@ -632,23 +632,13 @@ export class DealsList implements OnInit {
   // yakalanan navigate() çağrısını gerçek bir HTTP 302'ye çevirmesi) gerçek
   // bir yönlendirmeye dönüşüyor — Google'ın zaten indexlediği çıplak /urun/:id
   // linklerinin ranking sinyalini kanonik (slug'lı) URL'e taşıması için.
-  // Slug zaten doğruysa hiçbir şey yapmıyor (sonsuz döngü riski yok).
-  private ensureCanonicalSlug(deal: Deal, slugParam: string | null): void {
-    // Marka bu kaydın adresini değiştirmiş ve aynı ürünün güncel bir kaydı
-    // var — iki sayfanın arama sonuçlarında birbiriyle çakışmaması için eski
-    // adres güncel kayda taşınıyor. Aynı yönlendirme mekanizması (SSR'da
-    // gerçek bir HTTP yönlendirmesine dönüşüyor) slug düzeltmesinde de
-    // kullanılıyor.
-    if (deal.replacementProductId) {
-      this.router.navigate(['/urun', deal.replacementProductId, slugify(deal.productName)], {
-        replaceUrl: true,
-        queryParamsHandling: 'preserve',
-      });
-      return;
-    }
-
+  // Adres zaten doğruysa hiçbir şey yapmıyor (sonsuz döngü riski yok).
+  //
+  // Kimlik de farklı gelebilir: mağaza ürünün adresini değiştirmiş, sunucu eski kaydın yerine
+  // günceli döndürmüş. İki sayfa arama sonuçlarında çakışmasın diye adres güncel kayda taşınıyor.
+  private ensureCanonicalAddress(deal: Deal, id: number, slugParam: string | null): void {
     const canonicalSlug = slugify(deal.productName);
-    if (slugParam === canonicalSlug) return;
+    if (deal.productId === id && slugParam === canonicalSlug) return;
     this.router.navigate(['/urun', deal.productId, canonicalSlug], {
       replaceUrl: true,
       queryParamsHandling: 'preserve',

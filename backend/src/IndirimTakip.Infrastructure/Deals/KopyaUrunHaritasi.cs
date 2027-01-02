@@ -1,3 +1,4 @@
+using IndirimTakip.Core.Entities;
 using Microsoft.EntityFrameworkCore;
 
 namespace IndirimTakip.Infrastructure.Deals;
@@ -10,6 +11,8 @@ namespace IndirimTakip.Infrastructure.Deals;
 /// </remarks>
 internal static class KopyaUrunHaritasi
 {
+    private sealed record Kayit(int Id, int MarkaId, string Ad, DateTimeOffset? SonOkuma);
+
     /// <summary>
     /// AYNI MARKA + AYNI İSİMLİ ürün gruplarında hangisinin "asıl" sayfa
     /// olduğunu belirler ve <c>ikincil ürün Id -> asıl ürün Id</c> haritasını
@@ -29,45 +32,32 @@ internal static class KopyaUrunHaritasi
     /// ikincil olanlar sitemap'e girmiyor ve canonical'ları asıl sayfayı
     /// gösteriyor.
     ///
-    /// ASIL SEÇİMİ: fiyat geçmişi en zengin olan (yani en uzun süredir
-    /// takip ettiğimiz kayıt); eşitlikte en küçük Id — seçim her çağrıda
-    /// AYNI sonucu vermek zorunda, yoksa canonical sayfalar arasında salınır.
+    /// ASIL SEÇİMİ: önce hâlâ okunan kayıt, sonra fiyat geçmişi en zengin olan
+    /// (yani en uzun süredir takip ettiğimiz); eşitlikte en küçük Id — seçim her
+    /// çağrıda AYNI sonucu vermek zorunda, yoksa canonical sayfalar arasında salınır.
+    ///
+    /// İlk koşul 2 Ocak 2027'den. Onsuz, mağaza ürünün adresini değiştirince asıl sayfa
+    /// donmuş eski kayıt kalıyordu: yeni sayfa eskisini gösteriyor, eskisi ya yenisine
+    /// yönleniyor ya 404 veriyor, ikisi de sitemap'e girmiyordu (43 güncel ürün).
     /// </summary>
     public static async Task<Dictionary<int, int>> OlusturAsync(AppDbContext db, CancellationToken cancellationToken)
     {
-        // Ürün sayısı birkaç bin; Id/BrandId/Name üçlüsünü belleğe alıp
-        // gruplamak, EF'e çevrilmesi zor bir gruplu alt sorgu yazmaktan
-        // hem basit hem güvenli.
-        var hepsi = await db.Products
-            .AsNoTracking()
-            .Select(p => new { p.Id, p.BrandId, p.Name })
-            .ToListAsync(cancellationToken);
-
-        var gruplar = hepsi
-            .GroupBy(x => (x.BrandId, x.Name))
+        // Ürün sayısı birkaç bin; satırları belleğe alıp gruplamak, EF'e
+        // çevrilmesi zor bir gruplu alt sorgu yazmaktan hem basit hem güvenli.
+        var gruplar = (await KayitlarAsync(db.Products, cancellationToken))
+            .GroupBy(x => (x.MarkaId, x.Ad))
             .Where(g => g.Count() > 1)
             .ToList();
 
         if (gruplar.Count == 0)
             return [];
 
-        var idler = gruplar.SelectMany(g => g.Select(x => x.Id)).ToList();
-
-        var gecmisSayilari = await db.PriceHistories
-            .AsNoTracking()
-            .Where(h => idler.Contains(h.ProductId))
-            .GroupBy(h => h.ProductId)
-            .Select(g => new { ProductId = g.Key, Adet = g.Count() })
-            .ToDictionaryAsync(x => x.ProductId, x => x.Adet, cancellationToken);
-
+        var gecmisSayilari = await GecmisSayilariAsync(db, gruplar.SelectMany(g => g), cancellationToken);
+        var bayatSiniri = BayatSiniri();
         var harita = new Dictionary<int, int>();
         foreach (var grup in gruplar)
         {
-            var asil = grup
-                .OrderByDescending(x => gecmisSayilari.GetValueOrDefault(x.Id))
-                .ThenBy(x => x.Id)
-                .First();
-
+            var asil = AsilKayit(grup, gecmisSayilari, bayatSiniri);
             foreach (var uye in grup.Where(x => x.Id != asil.Id))
                 harita[uye.Id] = asil.Id;
         }
@@ -77,38 +67,52 @@ internal static class KopyaUrunHaritasi
 
     /// <summary>
     /// Tek bir ürün için <see cref="OlusturAsync"/>'in vereceği cevap: ürün aynı marka + adlı bir
-    /// grubun ikincil kaydıysa asıl kaydın kimliği, değilse null. Seçim kuralı aynı (en çok fiyat
-    /// geçmişi olan, eşitlikte küçük kimlik); yalnızca o ürünün grubu okunuyor.
+    /// grubun ikincil kaydıysa asıl kaydın kimliği ve hâlâ okunup okunmadığı, değilse null. Seçim
+    /// kuralı aynı; yalnızca o ürünün grubu okunuyor.
     /// </summary>
     /// <remarks>
     /// Ürün sayfası ucu (<c>GetProductByIdAsync</c>) eskiden her istekte bütün haritayı kuruyordu:
     /// bütün ürünler + kopya gruplarındaki ~470 ürünün bütün geçmiş satırlarının sayımı (6 Ekim,
     /// canlıda ~45 ms). Google her ürün sayfasını önbelleksiz istediği için bu her taramada ödeniyordu.
     /// </remarks>
-    public static async Task<int?> AsilIdAsync(
+    public static async Task<(int Id, bool Guncel)?> AsilAsync(
         AppDbContext db, int urunId, int markaId, string ad, CancellationToken cancellationToken)
     {
-        var grup = await db.Products
-            .AsNoTracking()
-            .Where(p => p.BrandId == markaId && p.Name == ad)
-            .Select(p => p.Id)
-            .ToListAsync(cancellationToken);
-
+        var grup = await KayitlarAsync(
+            db.Products.Where(p => p.BrandId == markaId && p.Name == ad), cancellationToken);
         if (grup.Count < 2)
             return null;
 
-        var gecmisSayilari = await db.PriceHistories
+        var bayatSiniri = BayatSiniri();
+        var asil = AsilKayit(grup, await GecmisSayilariAsync(db, grup, cancellationToken), bayatSiniri);
+        return asil.Id == urunId ? null : (asil.Id, asil.SonOkuma >= bayatSiniri);
+    }
+
+    private static Kayit AsilKayit(
+        IEnumerable<Kayit> grup, IReadOnlyDictionary<int, int> gecmisSayilari, DateTimeOffset bayatSiniri) =>
+        grup
+            .OrderByDescending(x => x.SonOkuma >= bayatSiniri)
+            .ThenByDescending(x => gecmisSayilari.GetValueOrDefault(x.Id))
+            .ThenBy(x => x.Id)
+            .First();
+
+    private static DateTimeOffset BayatSiniri() => DateTimeOffset.UtcNow.Subtract(DealsQueryService.StaleThreshold);
+
+    private static Task<List<Kayit>> KayitlarAsync(IQueryable<Product> urunler, CancellationToken cancellationToken) =>
+        urunler
             .AsNoTracking()
-            .Where(h => grup.Contains(h.ProductId))
+            .Select(p => new Kayit(p.Id, p.BrandId, p.Name, p.LatestScrapedAt))
+            .ToListAsync(cancellationToken);
+
+    private static async Task<Dictionary<int, int>> GecmisSayilariAsync(
+        AppDbContext db, IEnumerable<Kayit> kayitlar, CancellationToken cancellationToken)
+    {
+        var idler = kayitlar.Select(x => x.Id).ToList();
+        return await db.PriceHistories
+            .AsNoTracking()
+            .Where(h => idler.Contains(h.ProductId))
             .GroupBy(h => h.ProductId)
             .Select(g => new { ProductId = g.Key, Adet = g.Count() })
             .ToDictionaryAsync(x => x.ProductId, x => x.Adet, cancellationToken);
-
-        var asil = grup
-            .OrderByDescending(id => gecmisSayilari.GetValueOrDefault(id))
-            .ThenBy(id => id)
-            .First();
-
-        return asil == urunId ? null : asil;
     }
 }

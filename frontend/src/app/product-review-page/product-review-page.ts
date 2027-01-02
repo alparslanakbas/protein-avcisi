@@ -145,11 +145,12 @@ export class ProductReviewPage implements OnInit {
         // Slug eksik ya da ürün adı değiştiği için eskiyse kanonik adrese git.
         // Eskiden slug'sız adres 404, yanlış slug'lı adres 200 + canonical
         // dönüyordu (SEO denetimi, 6 Ekim); ürün sayfasındaki
-        // ensureCanonicalSlug ile aynı mekanizma, server.ts SSR'da 301'e çeviriyor.
+        // ensureCanonicalAddress ile aynı mekanizma, server.ts SSR'da 301'e çeviriyor.
         // Boş slug'da (adında harf/rakam olmayan ürün) yönlendirme yok: boş
         // segment slug'sız adrese döner, o da tekrar buraya — sonsuz döngü.
+        // Kimlik farklıysa mağaza ürünün adresini değiştirmiş, sunucu güncel kaydı döndürmüş.
         const kanonikSlug = slugify(deal.productName);
-        if (kanonikSlug && slug !== kanonikSlug) {
+        if (deal.productId !== id || (kanonikSlug && slug !== kanonikSlug)) {
           this.router.navigate(['/urun-inceleme', deal.productId, kanonikSlug], {
             replaceUrl: true,
             queryParamsHandling: 'preserve',

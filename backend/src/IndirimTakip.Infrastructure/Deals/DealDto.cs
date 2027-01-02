@@ -38,18 +38,11 @@ public record DealDto(
     // birkaç günlük bir sıçramadan sonra olağan fiyatına dönen ürün de
     // sayılmıyor — bkz. DealsQueryService.MapToDealDto.
     bool IsAtThirtyDayLow,
-    // Aşağıdaki iki alanı YALNIZCA GetProductByIdAsync dolduruyor (tekil ürün
-    // sayfası); listelerde donmuş kayıtlar zaten gizlendiği için orada anlamı
-    // yok ve varsayılan değerlerinde kalıyorlar.
-    //
-    // Kayıt, markanın taramasında artık dönmüyor (bkz. StaleThreshold). Sayfa
-    // çalışmaya devam ediyor — fiyat geçmişi hâlâ değerli — ama dizine
-    // eklenmemesi gerekiyor.
+    // Kayıt, markanın taramasında artık dönmüyor (bkz. StaleThreshold) ve yerine
+    // geçen güncel bir kayıt da yok (varsa GetProductByIdAsync onu döndürüyor). Sayfa
+    // çalışmaya devam ediyor — fiyat geçmişi hâlâ değerli — ama dizine eklenmemesi
+    // gerekiyor. Listelerde donmuş kayıtlar zaten gizli; orada varsayılan değerinde kalıyor.
     bool IsStale = false,
-    // Aynı marka + aynı isimli güncel kayıt. Marka çoğu zaman ürünü silmiyor,
-    // yalnızca adresini değiştiriyor; bu durumda eski adres yeni kayda
-    // yönlendirilmeli ki iki sayfa birbiriyle çakışmasın.
-    int? ReplacementProductId = null,
     // Markanın KENDİ sitesindeki yıldız ortalaması ve puanlayan sayısı —
     // bizim değerlendirmemiz değil. Arayüzde de bu şekilde etiketleniyor.
     // Yalnızca yorum toplayan markalarda dolu; markalar arası kıyaslanabilir

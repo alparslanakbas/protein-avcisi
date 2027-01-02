@@ -35,7 +35,6 @@ public partial class DealsQueryService
             latest.ScrapedAt,
             otuzGununEnDusugu,
             IsStale: false,
-            ReplacementProductId: null,
             RatingValue: row.Product.RatingValue,
             RatingCount: row.Product.RatingCount,
             InStock: row.Product.InStock,

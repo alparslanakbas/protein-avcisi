@@ -468,45 +468,33 @@ public partial class DealsQueryService(
         // geçmişi üzerinde ROW_NUMBER penceresine dönüşüyordu (6 Ekim: tek ürün 0,4-0,9 sn).
         var latest = row is null ? null : await db.PriceHistories.AsNoTracking().Where(ph => ph.ProductId == productId)
             .OrderByDescending(ph => ph.ScrapedAt).FirstOrDefaultAsync(cancellationToken);
-        if (latest is null || row!.ReferencePrice is null || row.ThirtyDayLowPrice is null)
+        if (row is null || latest is null)
             return null;
-
-        var dto = MapToDealDto(new DealRow(row.Product, row.BrandName, latest, row.ReferencePrice.Value, row.ThirtyDayLowPrice.Value));
 
         // Ürün aynı marka+isimli bir grubun İKİNCİL kaydıysa canonical asıl sayfayı göstermeli.
         // Yalnızca bu uçta hesaplanıyor (liste sorguları sıcak yol; canonical tek ürün sayfasında).
-        if (await KopyaUrunHaritasi.AsilIdAsync(db, productId, row.Product.BrandId, row.Product.Name, cancellationToken) is int asilId)
-            dto = dto with { CanonicalProductId = asilId };
+        var asil = await KopyaUrunHaritasi.AsilAsync(
+            db, productId, row.Product.BrandId, row.Product.Name, cancellationToken);
 
         // Bu uç, listelerdeki donmuş-ürün filtresinden BİLİNÇLİ olarak muaf
-        // (doğrudan paylaşılmış bir link bozulmasın diye). Ama bu, markanın
-        // artık taramada döndürmediği bir kaydın sessizce canlı sayfa gibi
-        // durmasına yol açıyor: listelerde görünmediği için hiçbir yerden iç
-        // bağlantı almıyor, buna karşın arama motorunun dizininde kalmaya
-        // devam ediyor ve çoğu zaman aynı ürünün güncel kaydıyla çakışıyor.
-        // (HIQ'da 141 üründen 51'i bu durumda — marka ürün adresini
-        // değiştirdikçe eski kayıt kalıcı olarak donuyor.)
-        //
-        // Çözüm silmek değil: fiyat geçmişini korumak baştan beri bilinçli bir
-        // tercih. Onun yerine sayfaya, kendisinin güncel olmadığını ve varsa
-        // yerine geçen kaydın hangisi olduğunu söylüyoruz.
-        var staleSince = DateTimeOffset.UtcNow.Subtract(StaleThreshold);
-        var isStale = latest.ScrapedAt < staleSince;
-        if (!isStale)
-            return dto;
+        // (doğrudan paylaşılmış bir link bozulmasın diye). Mağaza çoğu zaman ürünü
+        // kaldırmıyor, yalnızca adresini değiştiriyor: eski kayıt kalıcı olarak donuyor
+        // (HIQ'da 141 ürünün 51'i), yenisi başka bir kimlikle açılıyor. O durumda cevap
+        // GÜNCEL kayıt; sayfa, istenen kimlikle gelen farklıysa oraya yönleniyor.
+        // Eskiden bu yalnız ilk 30 gün böyleydi, sonra eski adres 404'e düşüyordu
+        // (2 Ocak 2027: 289 kayıt; Google bunların 68'ini hâlâ istiyordu).
+        var isStale = latest.ScrapedAt < DateTimeOffset.UtcNow.Subtract(StaleThreshold);
+        if (isStale && asil is { Guncel: true } guncel)
+            return await GetProductByIdAsync(guncel.Id, referenceWindowDays, cancellationToken);
 
-        // Aynı marka + aynı isimli GÜNCEL kayıt varsa, o bu ürünün yerine
-        // geçmiş demektir (marka yalnızca adresini değiştirmiş).
-        var replacementId = await (
-            from p in db.Products
-            where p.Id != productId
-                && p.BrandId == row.Product.BrandId
-                && p.Name == row.Product.Name
-                && p.PriceHistories.OrderByDescending(ph => ph.ScrapedAt).First().ScrapedAt >= staleSince
-            orderby p.Id descending
-            select (int?)p.Id).FirstOrDefaultAsync(cancellationToken);
+        // Yerine geçeni olmayan ürün: 30 günden uzun süredir okunmuyorsa sayfası yok.
+        if (row.ReferencePrice is null || row.ThirtyDayLowPrice is null)
+            return null;
 
-        return dto with { IsStale = true, ReplacementProductId = replacementId };
+        // IsStale: fiyat geçmişini korumak bilinçli bir tercih, kayıt silinmiyor; ama site içinde hiçbir
+        // listede görünmediği için sayfa dizine girmemeli.
+        return MapToDealDto(new DealRow(row.Product, row.BrandName, latest, row.ReferencePrice.Value, row.ThirtyDayLowPrice.Value))
+            with { CanonicalProductId = asil?.Id, IsStale = isStale };
     }
 
     // Favoriler listesi (/favorilerim) için — belirli bir ürün ID kümesini,

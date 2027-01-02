@@ -60,5 +60,4 @@ export interface Deal {
   ratingValue: number | null;
   ratingCount: number | null;
   isStale?: boolean;
-  replacementProductId?: number | null;
 }
